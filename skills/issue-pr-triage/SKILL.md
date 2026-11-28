@@ -1,6 +1,6 @@
 ---
 name: issue-pr-triage
-description: "GitHub issue/PR triage that ends in action: survey open issues and PRs, classify what is solved, in progress, or workable, apply the one-command verdicts (close, label, comment) on the spot, then pick exactly one item and deliver a new PR or an updated PR. Ranks core and foundational work above surface fixes, and slices a large item across runs instead of skipping it. Stops at the open PR: never merges unless a rule in the target repo lets the agent merge. Use when asked to triage, sweep the backlog, find what can be closed, or pick something to work on."
+description: "GitHub issue/PR triage that ends in action: survey open issues and PRs, classify what is solved, in progress, or workable, apply the one-command verdicts (close, label, comment) on the spot, then pick exactly one item and deliver a new PR or an updated PR. Ranks core and foundational work above surface fixes, and slices a large item across runs instead of skipping it. Stops at the open PR: never merges unless a rule in the target repo lets the agent merge. The final report recaps the picked issue in plain words for a reader who was away. Use when asked to triage, sweep the backlog, find what can be closed, or pick something to work on."
 license: MIT
 ---
 
@@ -216,12 +216,17 @@ than one run" are handled by slicing (Phase 5), not by choosing a smaller item.
   next structural item. The surface band competes only when every structural
   item is blocked.
 
-State the pick in one or two sentences: the item, its depth, and the reason.
-E.g. "Working on #12, foundation: four items must follow it. This run delivers
-the first slice, the design docs." Or "Working on #40, fire: checkout fails in
-production. Deferred: #12 (foundation), the default pick next run." If nothing
-is workable (everything is `needs-info`, `in-progress`, `solved`, or
-`blocked`), say so instead of inventing work, and report the blockers.
+State the pick in three or four sentences: first **what the issue is**, then
+**why it won**. Say what is wrong today or what the reporter wants, in the
+reporter's words, as if to a maintainer who has not read the issue. Then give
+its depth and the reason. E.g. "Working on #12, the design system: today each
+screen styles its own buttons and tiles, so they drift. Depth: foundation,
+four issues must follow it. This run delivers the first slice, the design
+docs." Or "Working on #40: checkout fails in production at the payment step.
+Depth: surface, fire. Deferred: #12 (foundation), the default pick next
+run." If nothing is workable (everything is `needs-info`, `in-progress`,
+`solved`, or `blocked`), say so instead of inventing work, and report the
+blockers.
 
 ### Phase 5 — Execute the pick
 
@@ -246,10 +251,12 @@ this one item:
    first (a design, a schema).
 3. Create a branch from the default branch, or from the open PR's branch when
    the slice stacks on it. Implement; add or adjust a test when practical.
-4. Open the PR with a short evidence summary (symptom → root cause → fix; for
-   a slice, what it adds and what it leaves to the next slice). Only the last
-   slice of an item starts its body with `Fixes #<N>`; earlier slices start
-   with `Part of #<N>`, so the issue stays open until the item is done.
+4. Open the PR. Its body starts with `Part of #<N>` or `Fixes #<N>`, then
+   says in two sentences what the issue is (the recap from Phase 4), then
+   gives a short evidence summary (symptom → root cause → fix; for a slice,
+   what it adds and what it leaves to the next slice). Only the last slice of
+   an item uses `Fixes #<N>`; earlier slices use `Part of #<N>`, so the issue
+   stays open until the item is done.
 5. Run relevant checks/linters before pushing.
 
 A `fire` gets the minimum change that restores the flow. Leave the surrounding
@@ -270,8 +277,10 @@ is a rule in the target repo that grants merge authority (next section).
 
 **Do not start a second item.** Everything else goes in the final report as
 backlog. If the slice turns out larger than one session, post what you found
-on the issue under the slice list; that comment is the result of the run. A
-later run continues the same item (Phase 4), not a different one.
+on the issue under the slice list; that comment is the result of the run, and
+it opens with the same recap of the issue. A later run continues the same item
+(Phase 4), not a different one, and states the recap again: the maintainer may
+be returning to it after days.
 
 ### Repo rules that grant merge authority
 
@@ -377,23 +386,51 @@ applies nothing, verdicts included.
   to merge a named PR is not triage: handle it with the `gh-cli` skill.
 - Prefer finishing an existing PR over opening a new one when both are workable
   and in the same band.
+- The report stands alone. It recaps the picked issue in plain words before it
+  gives the reasons, and it names every item by number and a few words.
 
 ## Final report
 
+A run can last hours. The maintainer often left in the middle and, on
+returning, reads only this report, usually without the issue open. So the
+report opens with a recap, then gives the evidence.
+
 End every run with:
 
-1. **Disposition table** — every open issue/PR with its disposition, its depth
-   (for `workable` items), and evidence. For each verdict, say whether it was
-   applied (closed, commented, labeled) or why it was not. For each `blocked`
-   item, say what it waits on.
-2. **The pick** — one sentence: what was selected, its depth, and why. If a
-   `surface` item won: which exception applied, and the structural item that
-   is the default pick next run.
-3. **The result** — the new/updated PR URL, left open for a maintainer to
+1. **Recap** — four short parts, in plain words:
+   - **The issue:** number, title, and what is wrong today or what the
+     reporter wants. For a PR that has no issue, what the PR changes.
+   - **What this run did:** what is different now. Say what a user will notice
+     first. File names and identifiers come after, if at all.
+   - **Where it stands:** the PR URL, what is left, and what needs the
+     maintainer (a merge, a decision, access).
+   - **Next run:** the default pick, by number and a few words.
+
+   E.g. "**The issue:** #22: the export button does nothing for guests. **This
+   run:** the button now explains that export needs an account. **Where it
+   stands:** PR #24 is open, CI is green, and it waits on your merge. **Next
+   run:** #16, the slow dashboard load."
+2. **Why this pick** — its depth and the reason it won. If a `surface` item
+   won: which exception applied, and the structural item that is the default
+   pick next run.
+3. **Disposition table** — every open issue/PR with its disposition, its depth
+   (for `workable` items), and evidence. Each row names the item in a few
+   words, not by number alone. For each verdict, say whether it was applied
+   (closed, commented, labeled) or why it was not. For each `blocked` item,
+   say what it waits on.
+4. **The result** — the new/updated PR URL, left open for a maintainer to
    merge, or honest blockers if nothing qualified. For a sliced item: the
    slice list and which slice this run delivered. If a repo rule authorized
    a merge: the merged PR URL, the rule quoted word for word, and the check
    you ran against it.
+
+**Write it for that reader.** The analysis terms you worked in (`root`,
+`leaf`, `dependents`, `structural band`, `fan-out`, `cascade`, `cluster`,
+`topo default`) stay out of the report. Say what they mean instead: "#6 is a
+root with four dependents" becomes "four issues wait on #6 before they can
+start". The first mention of any issue or PR carries a few plain words after
+its number ("#8, the login loop on an expired session"). A bare number is not
+a description.
 
 Nothing is left pending. The report has no "say which of these to apply" list:
 every verdict is applied, or has a recorded reason that it could not be.
