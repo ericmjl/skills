@@ -1,6 +1,6 @@
 ---
 name: issue-pr-triage
-description: "GitHub issue/PR triage that ends in action: survey open issues and PRs, classify what is solved, in progress, or workable, apply the one-command verdicts (close, label, comment) on the spot, then pick exactly one item and deliver a new PR or an updated PR. Stops at the open PR: never merges unless a rule in the target repo lets the agent merge. Use when asked to triage, sweep the backlog, find what can be closed, or pick something to work on."
+description: "GitHub issue/PR triage that ends in action: survey open issues and PRs, classify what is solved, in progress, or workable, apply the one-command verdicts (close, label, comment) on the spot, then pick exactly one item and deliver a new PR or an updated PR. Ranks core and foundational work above surface fixes, and slices a large item across runs instead of skipping it. Stops at the open PR: never merges unless a rule in the target repo lets the agent merge. Use when asked to triage, sweep the backlog, find what can be closed, or pick something to work on."
 license: MIT
 ---
 
@@ -31,10 +31,11 @@ issue/PR numbers, optional label filter, optional `--dry-run` for survey only.
 
 ## What it does
 
-Four phases: **survey** (read-only) → **classify** → **select one** → **execute
-to a PR**. Housekeeping is not a separate output. Every item on the backlog
-gets a verdict, a verdict that costs one command is applied on the spot, and
-anything larger competes for the single pick. No run ends with a pending list.
+Five phases: **survey** (read-only) → **classify** → **map the core** →
+**select one** → **execute to a PR**. Housekeeping is not a separate output.
+Every item on the backlog gets a verdict, a verdict that costs one command is
+applied on the spot, and anything larger competes for the single pick. No run
+ends with a pending list.
 
 ## How it works
 
@@ -103,7 +104,7 @@ Sources, cheapest first, escalating as needed:
 
 The deliverable is a graph you trust: issues sharing a root-cause path in code
 form a cluster whose root is the prerequisite; explicit references confirm or
-extend what the code shows.
+extend what the code shows. Phase 3 adds conceptual edges to it.
 
 Record for each workable item: what it blocks (its dependents) and what it is
 blocked by (its prerequisites, whether open, closed, or external). A dependent
@@ -121,56 +122,138 @@ or commit — a merged PR that does not touch the reported symptom is not `solve
 
 Cite evidence for every disposition, prefixed `[issue]`, `[shell]`, or `[code]`.
 
-### Phase 3 — Select exactly one
+### Phase 3 — Map the core
 
-Topologically sort the `workable` pool using the dependency graph from Phase 2,
-then pick **one and only one** item.
+Ranking by dependencies alone leads to small fixes. A foundational change often
+has no open issue that names it, so it reads as a leaf, and every run ends on a
+bug. Before ranking, name what the product is made of and place each item by
+depth.
 
-**Default rule: work from the roots of the dependency graph.** Prefer an item
-that others depend on (high dependent count) and whose own prerequisites are
-resolved, over a leaf item. Unblocking dependents multiplies progress — a root
-fix may close several downstream items or make their PRs mergeable. In
-particular, a dependency edge from a PR that cannot merge until its base lands
-makes the base the default pick.
+**Build the concept table** (5–8 rows):
 
-**Depart from the default only for a stated reason**, which you must write
-down. Valid reasons:
+| Concept | Lives in | Imported by | Open items that touch it |
+| ------- | -------- | ----------- | ------------------------ |
 
-- A quick fix elsewhere is trivially small and the root is a multi-day effort —
-  but even then, only if the quick fix has no dependents waiting.
-- The root is blocked by something external (maintainer decision, upstream
-  repo, missing access) — record the blocker, work the next available item.
-- A PR with unaddressed review comments is a dependent whose prerequisite (the
-  review) is already resolved — finishing it is often the cheapest action
-  available, so it competes well with graph roots.
+Sources, in this order:
 
-Within the same dependency tier, score candidates:
+- **Stated goals.** The HLD, README, or product docs name the central concepts
+  and rules. An item that rewrites one of these goals is `core`.
+- **Fan-in.** The modules that the most other modules import are where the
+  concepts live. Adapt the pattern to the language:
 
-1. **Impact** — severity, dependents, maintainer-marked labels (`high
-   priority`, `good first issue`, `help wanted`).
-2. **Freshness** — recent activity beats stale.
+  ```bash
+  rg -o --no-filename "from ['\"](\.\.?|@)/[^'\"]+" src \
+    | sort | uniq -c | sort -rn | head -20
+  rg -l "<SymbolOrTable>" src | wc -l   # importers of one concept
+  ```
 
-State the pick in one or two sentences: the reason and, if you departed from
-the topo default, the stated reason. E.g. "Working on #123 — three issues
-depend on it and its prerequisite #100 is closed. Skipped #45 (the other
-root): blocked on a maintainer decision." If nothing is workable (everything
-is `needs-info`, `in-progress`, `solved`, or `blocked`), say so instead of
-inventing work, and report the blockers.
+- **The data model.** Schema, migrations, and shared types. An item that
+  changes these is `core`.
+- **Cascade history.** Past changes that forced edits in many modules
+  (`git log --stat`). Each of them touched a core concept.
 
-### Phase 4 — Execute the pick
+**Label each `workable` item with one depth:**
+
+| Depth        | The item… | Evidence |
+| ------------ | --------- | -------- |
+| `core`       | Changes what a central concept means or how it behaves. | Rewrites a stated goal, a domain rule, or the data model. |
+| `foundation` | Sets a rule or capability that later work must follow. | Says "must follow" or "before adding more"; introduces a shared component or spec. |
+| `surface`    | Adds or fixes one screen, bug, or piece of content. No concept or rule changes. | Touches a concept's row without changing it. |
+
+Foundation examples: a design system, a test suite, an architecture boundary,
+the user flow. `core` and `foundation` form the **structural band**; `surface`
+is the band below it.
+
+Back each label with two estimates:
+
+- **Fan-out.** How many modules change if the concept changes? A high count
+  shows that the item is central. It raises the rank.
+- **Rework if deferred.** How much finished work would be redone if this lands
+  later: screens built before a design system, games added before a test
+  suite. A high estimate raises the rank.
+
+**Mark `fire`** on an item only when all three hold: it is on the production
+deployment, it stops a user from completing a core flow (sign in, play, pay,
+save), and you can reproduce it. A visual defect that a user can work around is
+not a fire.
+
+**Add conceptual edges to the dependency graph.** An item is a dependent of a
+structural item when its text says to follow that item, or when the structural
+item would dissolve it. A dependent waits for its prerequisite.
+
+### Phase 4 — Select exactly one
+
+Pick **one and only one** item.
+
+**First, continue what is in flight.** An item with a slice list on the issue
+is the pick unless it is `blocked` or a `fire` exists. Starting a second
+structural item while the first is open is the drift that this rule exists to
+stop.
+
+Otherwise, rank the `workable` pool in bands:
+
+1. **Structural band.** `core` and `foundation` items, topologically sorted by
+   the dependency graph. Roots come first: an item that others depend on, and
+   whose own prerequisites are resolved, comes before a leaf. A PR that cannot
+   merge until its base lands makes the base the pick.
+2. **Surface band.** `surface` items, ordered by dependents, then impact
+   (severity, maintainer-marked labels such as `high priority` or
+   `help wanted`), then freshness.
+
+In either band, an item with an open prerequisite does not compete; its
+prerequisite is ranked instead.
+
+**Size is never a reason to skip.** "It touches many files" and "it takes more
+than one run" are handled by slicing (Phase 5), not by choosing a smaller item.
+
+**A `surface` item wins only when one of these holds.** Write down which:
+
+- `fire`. Fix the minimum. The report names the structural item that was
+  deferred; it is the default pick next run. A second fire run in a row on the
+  same area is a sign that the structural item is the real fix. Say so.
+- The top structural item is `blocked` by something external (maintainer
+  decision, upstream repo, missing access). Record the blocker and take the
+  next structural item. The surface band competes only when every structural
+  item is blocked.
+
+State the pick in one or two sentences: the item, its depth, and the reason.
+E.g. "Working on #12, foundation: four items must follow it. This run delivers
+the first slice, the design docs." Or "Working on #40, fire: checkout fails in
+production. Deferred: #12 (foundation), the default pick next run." If nothing
+is workable (everything is `needs-info`, `in-progress`, `solved`, or
+`blocked`), say so instead of inventing work, and report the blockers.
+
+### Phase 5 — Execute the pick
 
 **Issue selected → new PR:**
 
-Phase 2's codebase study already grounded the pick. Now go deep on this one
-item:
+The code study from Phases 2 and 3 already grounded the pick. Now go deep on
+this one item:
 
 1. Reproduce the bug (or verify the feature gap). If you cannot reproduce, say
    so honestly — do not guess at causes; report and stop.
-2. Create a branch from the default branch; implement the fix; add or adjust a
-   test when practical.
-3. Open the PR with body starting `Fixes #<N>` and a short evidence summary
-   (symptom → root cause → fix).
-4. Run relevant checks/linters before pushing.
+2. A `core` or `foundation` item is **sliced before any code**. Write the
+   slice list on the issue: an ordered checklist of PRs, each complete on its
+   own. The first slice is the first of these that the repo supports:
+   - The design, when the repo has a design process (HLD, LLD, specs): a
+     docs-only PR.
+   - The new concept added beside the old one, with tests, and no call sites
+     migrated yet.
+   - The first piece that ships on its own.
+
+   A later run stacks the next slice on the open PR. It waits, and the item is
+   `blocked` for that run, when the open slice needs the maintainer's approval
+   first (a design, a schema).
+3. Create a branch from the default branch, or from the open PR's branch when
+   the slice stacks on it. Implement; add or adjust a test when practical.
+4. Open the PR with a short evidence summary (symptom → root cause → fix; for
+   a slice, what it adds and what it leaves to the next slice). Only the last
+   slice of an item starts its body with `Fixes #<N>`; earlier slices start
+   with `Part of #<N>`, so the issue stays open until the item is done.
+5. Run relevant checks/linters before pushing.
+
+A `fire` gets the minimum change that restores the flow. Leave the surrounding
+code alone; the structural item owns that.
 
 **PR selected → updated PR:**
 
@@ -186,9 +269,9 @@ a green PR is still a human's call to merge. The only way a run goes further
 is a rule in the target repo that grants merge authority (next section).
 
 **Do not start a second item.** Everything else goes in the final report as
-backlog. If the selected fix turns out to be too large for one session, post
-the partial findings on the issue; that comment is the result of the run. A
-later run picks again from the remaining pool.
+backlog. If the slice turns out larger than one session, post what you found
+on the issue under the slice list; that comment is the result of the run. A
+later run continues the same item (Phase 4), not a different one.
 
 ### Repo rules that grant merge authority
 
@@ -283,24 +366,32 @@ applies nothing, verdicts included.
 - Never dismiss an issue without investigation; never relabel based on title.
 - Be honest: cannot reproduce or cannot verify → say so, do not guess.
 - One and only one pick per run. Two items "in progress" is a failure.
-  Verdicts applied on the spot are not picks.
+  Verdicts applied on the spot are not picks. An item's slice list and its open
+  PR stack are one item.
+- Depth before size. "Touches many files" and "takes more than one run" never
+  lower an item's rank; they are evidence that it is central.
 - Stop at the open PR. Merging is never a step in a run: not at the end of
-  Phase 4, not as an applied verdict, not under blanket approval, and not on an
+  Phase 5, not as an applied verdict, not under blanket approval, and not on an
   instruction given before the PR existed. Inside a run, the only exception
   is a repo rule that grants merge authority. A later request from the user
   to merge a named PR is not triage: handle it with the `gh-cli` skill.
-- Prefer finishing an existing PR over opening a new one when both are workable.
+- Prefer finishing an existing PR over opening a new one when both are workable
+  and in the same band.
 
 ## Final report
 
 End every run with:
 
-1. **Disposition table** — every open issue/PR with its disposition and
-   evidence. For each verdict, say whether it was applied (closed, commented,
-   labeled) or why it was not. For each `blocked` item, say what it waits on.
-2. **The pick** — one sentence: what was selected and why.
+1. **Disposition table** — every open issue/PR with its disposition, its depth
+   (for `workable` items), and evidence. For each verdict, say whether it was
+   applied (closed, commented, labeled) or why it was not. For each `blocked`
+   item, say what it waits on.
+2. **The pick** — one sentence: what was selected, its depth, and why. If a
+   `surface` item won: which exception applied, and the structural item that
+   is the default pick next run.
 3. **The result** — the new/updated PR URL, left open for a maintainer to
-   merge, or honest blockers if nothing qualified. If a repo rule authorized
+   merge, or honest blockers if nothing qualified. For a sliced item: the
+   slice list and which slice this run delivered. If a repo rule authorized
    a merge: the merged PR URL, the rule quoted word for word, and the check
    you ran against it.
 
