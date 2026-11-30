@@ -1,6 +1,6 @@
 ---
 name: prove-work-done
-description: "Prove that a PR's work is done before anyone merges it. Turns the PR's claims into a checklist, then backs each claim with evidence from running the real code: before/after probes with negative and positive controls, a mutation check for new tests, before/after screenshots for visual changes, each pinned to the head SHA and taken on the deployed test environment where possible. Reports exact command output, a not-proven section, and a merge verdict, and posts the evidence on the PR when asked. CI green alone is not proof. Use when the user says 'prove to me that it works', 'prove the PR is working', 'prove the work is done', 'show me it working on preview, test, or prod', 'show me screenshots of it working', 'how do I know #N is working', 'are we ready to merge', or 'make sure things work on this PR'. Also run it before reporting a PR as done or merging one, when no proof exists for the current head. Does not review the diff for defects (pr-review) and does not merge (gh-cli)."
+description: "Prove that a PR's work is done before anyone merges it. Turns the PR's claims into a checklist, then backs each claim with evidence from running the real code: before/after probes with negative and positive controls, a mutation check for new tests, before/after screenshots for any change a person can see, each pinned to the head SHA and taken on the deployed test environment where possible. Reports exact command output, a not-proven section, and a merge verdict, and posts the evidence on the PR when asked. CI green alone is not proof. Use when the user says 'prove to me that it works', 'prove the PR is working', 'prove the work is done', 'show me it working on preview, test, or prod', 'show me screenshots of it working', 'how do I know #N is working', 'are we ready to merge', or 'make sure things work on this PR'. Also run it before reporting a PR as done or merging one, when no proof exists for the current head. Does not review the diff for defects (pr-review) and does not merge (gh-cli)."
 license: MIT
 ---
 
@@ -51,7 +51,8 @@ change when the work is missing, and the run collects them:
 
 - A **before/after pair**: the same probe, run on the base and on the head.
 - A **discriminating test**: one that goes red when you put the old code back.
-- A **picture of the new behavior**, taken from the real app.
+- A **picture of the change**, taken from the real app on the base and again
+  on the head. Each claim that a person can see on a screen gets one.
 
 Every claim ends the run with evidence that passes this test, or with a
 line under "not proven".
@@ -156,6 +157,26 @@ gate works, or nothing works at all. Compare the result of the positive
 control with the real environment. A count of zero rows, where prod has
 thousands, means an empty test environment. Report that as a bug too.
 
+**Pictures.** Screenshots are not only for UI changes. For each claim, ask:
+*could a person see this difference on a screen?* When the answer is yes, take
+a before/after pair in addition to the evidence for its kind above. The pair
+adds to that evidence. It does not replace the three calls, the mutation
+check, or the quoted output. Claims that qualify, and are easy to miss:
+
+- **A gate.** Open the page as the role that is now blocked. The button, link,
+  or menu item must be gone. A click that is refused is not enough.
+- **A bug fix with a visible symptom.** Show the wrong number, the error
+  banner, or the broken layout on the base. Show the right one on the head.
+- **A changed default.** Show the control in its new position.
+- **A changed order, filter, or result set.** Show the same list on both.
+- **A removed or a renamed element.** Show where it was, and where it is now.
+- **A rendered document.** An email, an invoice, or a PDF that the PR changes.
+  Render it on both, and compare the images.
+
+The two captures must match in everything but the claim. The recipe lists what
+to hold constant. When you cannot capture both sides, give the evidence that
+you have and list the missing pair under *not proven*, with the reason.
+
 **Mutation check.** A new test is evidence only if it fails on the old code.
 
 1. Put the old implementation back. Keep the new tests. Run them, and record
@@ -241,6 +262,8 @@ A filled-in example is in
 - Label every piece of evidence with the SHA it was taken on.
 - Quote output. Do not paraphrase results.
 - Every fix has a positive control. Every new test fails on the old code.
+- If a person can see the difference, show it: a before/after pair, captured
+  the same way on both sides.
 - Look at every screenshot before you show it.
 - Stay read-only on production.
 - The proof comes before the merge. If the user says "merge" and no proof
