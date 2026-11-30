@@ -107,8 +107,8 @@ broke.
 
 ## Before/after screenshots with Playwright
 
-Step 3, for a visual change. Serve the base branch and the head on two ports,
-then capture the same route on both with one script.
+Step 3, for any claim whose result a person can see. Serve the base branch and
+the head on two ports, then capture the same route on both with one script.
 
 ```bash
 git worktree add /tmp/app-base origin/main
@@ -120,7 +120,9 @@ mkdir -p out
 node shot.mjs http://127.0.0.1:4701/contacts out/before-853.png 853 h1
 node shot.mjs http://127.0.0.1:4702/contacts out/after-853.png  853 h1
 
-# A surface that should not change must hash the same on both.
+# A surface that should not change must hash the same on both. When the hashes
+# differ, open both images before you call it a change: a live clock or other
+# content that updates itself differs between two captures.
 shasum -a 256 out/before-*.png out/after-*.png
 ```
 
@@ -142,7 +144,7 @@ page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 page.on("pageerror", (e) => errors.push(String(e)));
 await page.goto(url, { waitUntil: "networkidle" });
 if (waitSelector) await page.waitForSelector(waitSelector);
-await page.screenshot({ path: out });
+await page.screenshot({ path: out, animations: "disabled" });
 const facts = await page.evaluate(() => ({
   path: location.pathname,
   title: document.title,
@@ -159,8 +161,26 @@ await browser.close();
 Edit the `facts` object to report what the claim is about: the buttons that a
 guest can see, the order of sections, or `scrollWidth` against `clientWidth`.
 
-Open each image with your image-reading tool before you show it. When the repo
-requires an image format, convert after capture:
+A pair is evidence only when the two images are taken the same way, so that
+every difference between them comes from the PR. Hold these constant:
+
+- **Route and state.** The same path, query, tab, open menu, and scroll
+  position. Wait for an element that exists on both versions, never for the
+  one that the PR adds.
+- **Viewport.** The same width, height, and zoom on both. Use the width that
+  the requirement names.
+- **Role and account.** Sign in as the same user, with the same role, on both.
+  A pair with a guest on the base and an owner on the head proves nothing.
+- **Data.** The same record, or a seed that gives the same rows. When the two
+  environments hold different data, say so beside the images.
+- **Theme and motion.** The same color scheme. No live clock, video, or feed
+  that updates itself in the frame. The script stops CSS animations.
+
+Then open both images with your image-reading tool. Confirm that they differ
+in the claimed way. Read the rest of each frame for a change that the PR does
+not claim, and report one as a finding. Crop both to the region that the
+claim is about, or draw a box around it. When the repo requires an image
+format, convert after capture:
 
 ```bash
 magick out/after-853.png -define webp:lossless=true out/after-853.webp
