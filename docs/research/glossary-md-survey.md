@@ -389,6 +389,9 @@ agents already have installed.
 The table maps each existing piece to the extraction that fits it. Items are
 ranked by fit times value.
 
+Status (2026-11-30): item 1 is implemented, in `agents-md-improver` and in
+the global `self-improving-agent`. Items 2 to 7 are open.
+
 | # | Existing piece | Extraction | Main sources |
 |---|---|---|---|
 | 1 | `agents-md-improver`, `self-improving-agent` | Route each correction by kind: behavior, term, or decision | `kb-re-structure`, `domain-modeling` |
@@ -410,8 +413,9 @@ and it already asks for confirmation first. Add a second destination.
 - **Trade-off** ("we chose X over Y because Z") goes to the handoff's
   `Decisions & Rationale` section.
 
-The observer in `self-improving-agent` asks two silent questions after each
-message. A third fits: "did the user define a term, or use a project name I
+The description of `self-improving-agent` lists three silent checks after
+each message, and all three end in `improve.py observe`. A fourth fits, with
+a different action: "did the user define a term, or use a project name I
 cannot look up?"
 
 The evidence bar differs by kind, and that difference matters here.
