@@ -77,7 +77,7 @@ Comprehensive YouTube operations using yt-dlp. Download videos and audio, extrac
 
 Location: `skills/agents-md-improver/`
 
-Keeps repo-local agent instructions consistent by proposing updates to `AGENTS.md` when a user corrects the coding agent or asks to change `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, or `GEMINI.md`. Also proposes consolidation and follow-up delete/symlink/stub actions for repo-local `CLAUDE.md` files.
+Keeps repo-local agent instructions consistent by proposing updates to `AGENTS.md` when a user corrects the coding agent or asks to change `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, or `GEMINI.md`. A definition ("X means Y") goes to a `GLOSSARY.md` at the repo root instead: created on the first term, proposed before it is written, and marked unverified when the agent inferred the meaning. Also proposes consolidation and follow-up delete/symlink/stub actions for repo-local `CLAUDE.md` files.
 
 ### publish-to-google-docs
 
