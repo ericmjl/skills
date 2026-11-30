@@ -1,15 +1,16 @@
 ---
 name: issue-pr-triage
-description: "GitHub issue/PR triage that ends in action: survey open issues and PRs, classify what is solved, in progress, or workable, apply the one-command verdicts (close, label, comment) on the spot, then pick exactly one item and deliver a new PR or an updated PR. Ranks core and foundational work above surface fixes, and slices a large item across runs instead of skipping it. Stops at the open PR: never merges unless a rule in the target repo lets the agent merge. The final report recaps the picked issue in plain words for a reader who was away. Use when asked to triage, sweep the backlog, find what can be closed, or pick something to work on."
+description: "GitHub issue/PR triage that ends in action: survey open issues and PRs, classify what is solved, in progress, or workable, apply the one-command verdicts (close, label, comment) on the spot, then pick exactly one item, deliver a new PR or an updated PR, and prove it with the prove-work-done skill before the final report. Ranks core and foundational work above surface fixes, and slices a large item across runs instead of skipping it. Stops at the open PR: never merges unless a rule in the target repo lets the agent merge. The final report recaps the picked issue in plain words for a reader who was away. Use when asked to triage, sweep the backlog, find what can be closed, or pick something to work on."
 license: MIT
 ---
 
 # Issue & PR triage → one fix
 
 A repeatable triage sweep using the GitHub CLI. Survey is read-only; every run
-ends with exactly one item selected and worked to an open PR (new or updated).
-The run stops there. A human merges the PR unless a rule in the target repo
-lets the agent merge (see *Repo rules that grant merge authority*).
+ends with exactly one item selected, worked to an open PR (new or updated), and
+proven with the `prove-work-done` skill. The run stops there. A human merges
+the PR unless a rule in the target repo lets the agent merge (see *Repo rules
+that grant merge authority*).
 
 ## Usage
 
@@ -31,11 +32,11 @@ issue/PR numbers, optional label filter, optional `--dry-run` for survey only.
 
 ## What it does
 
-Five phases: **survey** (read-only) → **classify** → **map the core** →
-**select one** → **execute to a PR**. Housekeeping is not a separate output.
-Every item on the backlog gets a verdict, a verdict that costs one command is
-applied on the spot, and anything larger competes for the single pick. No run
-ends with a pending list.
+Six phases: **survey** (read-only) → **classify** → **map the core** →
+**select one** → **execute to a PR** → **prove it**. Housekeeping is not a
+separate output. Every item on the backlog gets a verdict, a verdict that
+costs one command is applied on the spot, and anything larger competes for the
+single pick. No run ends with a pending list or an unproven PR.
 
 ## How it works
 
@@ -268,12 +269,28 @@ code alone; the structural item owns that.
 2. Address failing CI and each open review comment; rebase if conflicts.
 3. Push updates; note what changed in a PR comment if the change is substantive.
 
-**Stop at the open PR.** Both paths end with a PR that is open and ready for
+**Stop at the open PR.** Both paths end with a PR that is open and waits for
 a maintainer. Do not merge it, approve it, or enable auto-merge (`gh pr merge
 --auto`). An approval can trigger an auto-merge that the author already
 enabled. This holds even when CI is green and every review comment is handled:
 a green PR is still a human's call to merge. The only way a run goes further
 is a rule in the target repo that grants merge authority (next section).
+
+**Then prove the PR.** Green checks do not finish a run. Before the final
+report, run the `prove-work-done` skill on the PR, on both paths above. It
+backs each claim in the PR with evidence and ends with a verdict:
+
+- **Proven.** Carry the verdict and its head SHA into the final report.
+- **Partly proven.** Report what is proven and what is not. A check that
+  needs the merge (a production-only path) is recorded for after the merge.
+  The run never merges to finish a proof.
+- **Not proven, or the proof finds a bug.** Fix the PR, push, and prove it
+  again. This is the same item, not a second pick. When the fix does not fit
+  this run, the report says what is not proven and why. A PR that fails its
+  proof is not ready for a merge.
+
+Proof does not grant merge authority. *Stop at the open PR* above still
+holds.
 
 **Do not start a second item.** Everything else goes in the final report as
 backlog. If the slice turns out larger than one session, post what you found
@@ -314,11 +331,11 @@ Before acting on a rule:
    docs-only rule, run `gh pr diff <N> --name-only` and confirm every file is
    documentation, as the repo defines it. A workflow, script, config, or
    dependency file is code.
-2. If the PR matches fully, merge the way the rule says: at once, or through
-   auto-merge. Wait for CI first unless the rule allows skipping it; if that
-   wait is too long for the session, leave the PR open and report it. If the
-   rule names no method, follow the `gh-cli` skill's merge policy. Never
-   bypass branch protection (`--admin`).
+2. If the PR matches fully and its proof passed, merge the way the rule says:
+   at once, or through auto-merge. Wait for CI first unless the rule allows
+   skipping it; if that wait is too long for the session, leave the PR open
+   and report it. If the rule names no method, follow the `gh-cli` skill's
+   merge policy. Never bypass branch protection (`--admin`).
 3. If the PR matches only partly, or the rule is ambiguous, leave the PR open
    and report the rule as a possible match.
 
@@ -379,11 +396,15 @@ applies nothing, verdicts included.
   PR stack are one item.
 - Depth before size. "Touches many files" and "takes more than one run" never
   lower an item's rank; they are evidence that it is central.
+- Prove the PR before the report. After Phase 5, run `prove-work-done` on the
+  PR's current head. Green checks alone do not end a run. A proof that fails
+  sends you back to the same item.
 - Stop at the open PR. Merging is never a step in a run: not at the end of
-  Phase 5, not as an applied verdict, not under blanket approval, and not on an
-  instruction given before the PR existed. Inside a run, the only exception
-  is a repo rule that grants merge authority. A later request from the user
-  to merge a named PR is not triage: handle it with the `gh-cli` skill.
+  Phase 5, not to finish a proof, not as an applied verdict, not under blanket
+  approval, and not on an instruction given before the PR existed. Inside a
+  run, the only exception is a repo rule that grants merge authority. A later
+  request from the user to merge a named PR is not triage: handle it with the
+  `gh-cli` skill.
 - Prefer finishing an existing PR over opening a new one when both are workable
   and in the same band.
 - The report stands alone. It recaps the picked issue in plain words before it
@@ -402,14 +423,14 @@ End every run with:
      reporter wants. For a PR that has no issue, what the PR changes.
    - **What this run did:** what is different now. Say what a user will notice
      first. File names and identifiers come after, if at all.
-   - **Where it stands:** the PR URL, what is left, and what needs the
-     maintainer (a merge, a decision, access).
+   - **Where it stands:** the PR URL, the proof verdict, what is left, and
+     what needs the maintainer (a merge, a decision, access).
    - **Next run:** the default pick, by number and a few words.
 
    E.g. "**The issue:** #22: the export button does nothing for guests. **This
    run:** the button now explains that export needs an account. **Where it
-   stands:** PR #24 is open, CI is green, and it waits on your merge. **Next
-   run:** #16, the slow dashboard load."
+   stands:** PR #24 is open, proven on head `a1b2c3d`, and it waits on your
+   merge. **Next run:** #16, the slow dashboard load."
 2. **Why this pick** — its depth and the reason it won. If a `surface` item
    won: which exception applied, and the structural item that is the default
    pick next run.
@@ -419,10 +440,11 @@ End every run with:
    (closed, commented, labeled) or why it was not. For each `blocked` item,
    say what it waits on.
 4. **The result** — the new/updated PR URL, left open for a maintainer to
-   merge, or honest blockers if nothing qualified. For a sliced item: the
-   slice list and which slice this run delivered. If a repo rule authorized
-   a merge: the merged PR URL, the rule quoted word for word, and the check
-   you ran against it.
+   merge, or honest blockers if nothing qualified. Then the proof verdict
+   (proven, partly proven, or not proven), the head SHA it was taken on, and
+   anything still not proven. For a sliced item: the slice list and which
+   slice this run delivered. If a repo rule authorized a merge: the merged
+   PR URL, the rule quoted word for word, and the check you ran against it.
 
 **Write it for that reader.** The analysis terms you worked in (`root`,
 `leaf`, `dependents`, `structural band`, `fan-out`, `cascade`, `cluster`,
