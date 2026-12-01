@@ -21,6 +21,17 @@ commits (one skill per commit) over mixed batches.
 2. Add `SKILL.md` with YAML frontmatter: `name`, `description` (min 20 chars), `license`
 3. The `name` field must match the directory name exactly
 
+## Renaming or moving a skill
+
+Do it in one commit, with no stub folder, alias, or redirect. The `no-shims`
+skill has the steps and the search that proves the rename complete.
+
+- In the same commit, rename the folder, the `name` field, every
+  cross-reference in other skills, its `README.md` entry when it has one, and
+  each `site/` card or `scripts/build_site.py` entry that names it.
+- A rename breaks installed users, who have the skill under its old name.
+  Make it only when asked, and put the old and new names in the commit subject.
+
 ## Writing
 
 For any writing or drafting task, including academic papers, load the
