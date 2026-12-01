@@ -2,8 +2,9 @@
 name: marimo-notebook-patterns
 description: >-
   Pitfalls for writing/editing marimo notebook .py files, and for mutating a RUNNING notebook via marimo-pair code_mode (ctx.edit_cell/create_cell/move_cell). Covers: import patterns (never alias marimo as mo), cell params (mo received as a parameter), App() init, unique-variable rules incl. the loop-variable cell-collision (namespace loop vars per cell), cross-cell symbol removal, ran-error traceback triage, import-cell return values, underscore-prefix privacy, button/toast/callout/slider/progress_bar API signatures, StaleCellError, ctx.cells staleness after mutation, code-mode edit flush-on-exit, move_cell for positioning, __main__ clobber on save, no asyncio.run (top-level await), importlib.reload after library edits, hide_code rubric, plotly-over-matplotlib conversion, live training curves via anywidget+_esm, and LanceDB docstore table-name collisions. Load when authoring or editing ANY marimo notebook .py file, or when a create_cell/edit_cell batch rolls back with a multiple-definition error.
-created_by: autolearn
-created_at: "2026-06-09"
+metadata:
+  created_at: "2026-06-09"
+  created_by: autolearn
 ---
 
 # Marimo Notebook Patterns

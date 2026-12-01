@@ -1,9 +1,10 @@
 ---
-created_at: '2026-07-09'
-created_by: autolearn
 description: >-
   Build opencode (opencode-ai) plugins — the lifecycle pattern, the event surface for notifications/hooks, and local from-source install. Use when creating an opencode plugin, writing a notification/hook plugin, wiring session.idle/session.error events, deciding how to install a local plugin (symlink vs plugin array), reading the @opencode-ai/plugin types, using the Bun $ shell helper inside a plugin, checking npm/GitHub name availability for an opencode plugin package, or configuring plugin secrets via env vars vs plugin options. ALSO covers opencode2 (v2 beta) dual-stack support: the 'plugins' config key, plain-object v2 plugin exports, v2 event names (session.inbox.enqueued, session.text.ended, session.step.ended, session.execution.*), the shared .mjs core pattern, and 'opencode2 api delete' cleanup.
 name: opencode-plugin-authoring
+metadata:
+  created_at: '2026-07-09'
+  created_by: autolearn
 ---
 
 # Opencode Plugin Authoring

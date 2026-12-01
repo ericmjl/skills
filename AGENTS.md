@@ -20,6 +20,7 @@ commits (one skill per commit) over mixed batches.
 1. Create a folder under `skills/` with lowercase hyphenated name
 2. Add `SKILL.md` with YAML frontmatter: `name`, `description` (min 20 chars), `license`
 3. The `name` field must match the directory name exactly
+4. Keep the front matter to the spec keys (`name`, `description`, `license`, `compatibility`, `allowed-tools`, `metadata`). Provenance such as `created_at` and `created_by` goes under `metadata:`; `scripts/build_site.py` reads it there
 
 ## Renaming or moving a skill
 

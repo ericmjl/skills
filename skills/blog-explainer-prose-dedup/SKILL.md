@@ -16,7 +16,8 @@ description: >-
   sections and summary-coverage fidelity. The dedup technique,
   takeaway-coverage rewrite, redundancy patterns, and summary-drift failure
   mode live in the body.
-created_at: "2026-08-04"
+metadata:
+  created_at: "2026-08-04"
 ---
 
 # Blog Explainer Prose Dedup
