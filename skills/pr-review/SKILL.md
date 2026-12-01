@@ -160,6 +160,9 @@ Re-review the same diff from scratch with a different lens:
 - naming, clarity, ergonomics
 - documentation and user-facing behavior
 - consistency with project conventions
+- leftover compat paths: an old name, alias, deprecated wrapper, or fallback
+  that the diff keeps alive beside the new one, with no caller left in the
+  diff and no removal date (see `no-shims`)
 
 Critical rule: do not repeat issues from stage A. Only append genuinely new
 issues. The flagging rules above still apply: skip nits that the rules
@@ -275,3 +278,6 @@ Optional coordination at the user's discretion. Do not hand off automatically.
   possible.
 - `audit-before-rewrite` — before applying a large suggested rewrite, so
   existing behavior is not dropped.
+- `no-shims` — when the user wants a leftover compat path finished, not only
+  flagged: the callers moved, the old path deleted, and a search that proves
+  it.
