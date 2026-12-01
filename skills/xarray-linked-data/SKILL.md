@@ -9,9 +9,9 @@ description: >-
   (custom Index subclasses, CoordinateTransforms, interval-based or N-D
   derived coordinate indexes); selecting/aligning/computing across linked
   xarray variables; linking data across experiments through shared
-  coordinates or custom indexes; reading or manipulating xarray objects to
-  help a user accomplish analysis goals; converting scattered CSV/Parquet/HDF5
-  workflows into unified xarray datasets. Covers: progressive data
+  coordinates or custom indexes; reading or manipulating xarray objects for
+  analysis; converting scattered CSV/Parquet/HDF5 workflows into unified
+  xarray datasets. Covers: progressive data
   accumulation, coordinate design, sel/isel/where/align, groupby/rolling/
   coarsen/resample, Dataset vs DataTree, custom index patterns
   (PeriodicIndex, RangeIndex, CoordinateTransform, NDIndex,
