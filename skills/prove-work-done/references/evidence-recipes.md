@@ -10,6 +10,7 @@ Adapt them to the repo, and run them from a checkout at the PR's head.
 - [Mutation check for new tests](#mutation-check-for-new-tests)
 - [Before/after screenshots with Playwright](#beforeafter-screenshots-with-playwright)
 - [Search for every reference to what was removed](#search-for-every-reference-to-what-was-removed)
+- [Prove that a rename or migration is complete](#prove-that-a-rename-or-migration-is-complete)
 - [Check that test and prod share a code path](#check-that-test-and-prod-share-a-code-path)
 - [Look at what CI rendered](#look-at-what-ci-rendered)
 - [Ask for a credential](#ask-for-a-credential)
@@ -202,6 +203,74 @@ rg -n --hidden -g '!.git' -i 'legacy.?exports' .   # any other spelling
 On the base branch, the same search must find the references that the PR
 removes. On the head, it must print nothing outside the files that the PR
 touched. Quote both results.
+
+When the PR renames or migrates the symbol instead of removing it, the callers
+also have to move. Use the next section.
+
+## Prove that a rename or migration is complete
+
+Step 3, for a change that replaces `OLD` with `NEW`. The claim has two
+halves: `OLD` is gone, and each former caller now uses `NEW`. One search
+answers the first half. Its result counts only when the same search finds
+`OLD` on the base.
+
+Write the exclusion list before the last search. It names the files that may
+keep the old name because they record history: the changelog, the release
+notes, archived docs, a migration that already ran. A hit outside that list is
+a caller that was not moved.
+
+```bash
+# search REV OUTFILE PATTERN... : write one "REV:path:line:content" line per
+# hit to OUTFILE. git grep exits with 1 when it finds nothing, so a bare run
+# would abort a `set -e` script. Treat 1 as "no hits". Report anything higher.
+search() {
+  local rev="$1" out="$2" status=0
+  shift 2
+  git grep -n -I "$@" "$rev" -- . ':!CHANGELOG.md' ':!docs/archive' >"$out" || status=$?
+  if [ "$status" -gt 1 ]; then
+    echo "git grep failed on $rev: exit $status"
+    return 1
+  fi
+  echo "$(wc -l <"$out" | tr -d ' ') lines in $out"
+}
+
+OLD=(-e 'old_name' -e 'old-name' -e 'OldName')
+
+search origin/main /tmp/proof-old-base "${OLD[@]}"    # control: must be above zero
+search HEAD /tmp/proof-old-head "${OLD[@]}"           # proof: must be zero
+search HEAD /tmp/proof-new-head -e 'new_name'         # control: must be above zero
+```
+
+The two pathspecs after `--` are the exclusion list. A bare file name matches
+the file at the root only. Use `':!*CHANGELOG.md'` for one in a subdirectory.
+
+For a pure rename, the old name on the base and the new name on the head name
+the same files with the same counts. Compare them:
+
+```bash
+cut -d: -f2 /tmp/proof-old-base | sort | uniq -c
+cut -d: -f2 /tmp/proof-new-head | sort | uniq -c
+```
+
+A renamed file shows as one rename, not as a delete beside an add:
+
+```bash
+git diff --stat -M --summary origin/main HEAD | (grep '^ rename' || echo "no rename detected")
+```
+
+A removed flag, key, or route fails with an error that names it. The new one
+still works:
+
+```bash
+./app --old-flag || echo "exit $?"     # the negative result: an error that names the flag
+./app --new-flag || echo "exit $?"     # the positive control
+```
+
+When the old name is part of the new one (`fetch_rate` inside `fetch_rates`),
+add `-w` to each search, so that it matches whole words only.
+
+`no-shims` ships the three searches as `scripts/check_rename_complete.sh`. It
+prints the SHAs, the exclusion list, and a per-file count for each search.
 
 ## Check that test and prod share a code path
 

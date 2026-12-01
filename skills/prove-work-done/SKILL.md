@@ -139,6 +139,11 @@ What proof looks like, by kind of change:
 - **Removes code, a table, or a symbol.** Search for every form of the name,
   its string values, and its IDs, across every file type. The search must
   find nothing that depends on it.
+- **Renames or migrates X to Y.** Search for each form of the old name. It
+  must have hits on the base and none on the head, outside an exclusion list
+  that you write down first. Then search for the new name on the head: it
+  must have hits. For a removed flag or key, quote the error that the old
+  input now gets.
 - **Is a docs or design slice.** Show the artifact on the branch, the PR open
   and mergeable, and the slice list updated. Say plainly that the feature
   itself is not done.
