@@ -2,7 +2,8 @@
 name: dom-anchored-svg-connectors
 description: >-
   Anchor connector lines/arrows/edges between rendered DOM elements (gantt dependency arrows, org-chart parent-child lines, flowchart edges, annotation leader lines) on MEASURED element rects — NEVER compute connector coordinates de novo (percentage math, hardcoded px widths, or a second parallel layout math). Use when drawing connectors in vanilla JS/HTML, or when the user reports connectors 'misaligned', 'all over the place', or 'floating detached from the boxes'; trigger: any second, independent coordinate computation for lines that must touch rendered elements. FIX: (1) one absolutely-positioned SVG overlay inside the scrollable wrapper sized to scrollWidth/scrollHeight; (2) store id-to-element refs while building the DOM, measure with getBoundingClientRect() minus the container rect after render; (3) anchor on box edges (right-center of predecessor to left-center of successor); (4) elbow routing with an SVG marker arrowhead; (5) overlay pointer-events:none; (6) clear+redraw on resize.
-created_at: "2026-08-14"
+metadata:
+  created_at: "2026-08-14"
 ---
 
 # Dom Anchored Svg Connectors

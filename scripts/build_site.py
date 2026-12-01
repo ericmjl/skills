@@ -588,14 +588,23 @@ def skill_meta_rows(skill: Skill) -> str:
 
     if skill.meta.get("license"):
         row("License", html.escape(str(skill.meta["license"])))
-    if skill.meta.get("created_at"):
-        row("Created", html.escape(pretty_date(skill.meta["created_at"])))
-    if skill.meta.get("created_by"):
-        row("Created by", html.escape(str(skill.meta["created_by"])))
+    skill_meta = skill.meta.get("metadata")
+    skill_meta = skill_meta if isinstance(skill_meta, dict) else {}
+    if skill_meta.get("created_at"):
+        row("Created", html.escape(pretty_date(skill_meta["created_at"])))
+    if skill_meta.get("created_by"):
+        row("Created by", html.escape(str(skill_meta["created_by"])))
     for key in ("compatibility", "metadata"):
-        if key in skill.meta:
-            pretty = json.dumps(skill.meta[key], indent=2)
-            row(key.capitalize(), f"<pre>{html.escape(pretty)}</pre>")
+        if key not in skill.meta:
+            continue
+        value = skill.meta[key]
+        if key == "metadata" and isinstance(value, dict):
+            # created_at and created_by already have rows above; show what remains
+            value = {k: v for k, v in value.items() if k not in ("created_at", "created_by")}
+            if not value:
+                continue
+        pretty = json.dumps(value, indent=2)
+        row(key.capitalize(), f"<pre>{html.escape(pretty)}</pre>")
     row("Location", f"<code>skills/{html.escape(skill.name)}/</code>")
     row("Install", f"<code>{INSTALL_CMD}</code>")
     chips = "".join(
