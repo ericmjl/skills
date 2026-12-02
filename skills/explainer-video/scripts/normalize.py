@@ -167,6 +167,8 @@ class Entry:
     :param match: ``insensitive`` or ``exact``.
     :param verified: True only after someone has listened to a render.
     :param misheard: A wrong reading to score against, for forced decoding.
+    :param confirmed_by: Who accepted the reading. Empty means nobody has.
+    :param confirmed_on: ``YYYY-MM-DD`` when ``confirmed_by`` is set.
     """
 
     term: str
@@ -177,6 +179,8 @@ class Entry:
     match: str = "insensitive"
     verified: bool = False
     misheard: str = ""
+    confirmed_by: str = ""
+    confirmed_on: str = ""
 
     def with_changes(self, **changes: object) -> Entry:
         """Return a copy with the given fields replaced.
@@ -185,6 +189,15 @@ class Entry:
         :returns: A new entry. This instance is unchanged.
         """
         return replace(self, **changes)
+
+
+def is_confirmed(entry: Entry) -> bool:
+    """Return whether this reading should be skipped by a new review.
+
+    :param entry: One lexicon entry.
+    :returns: True when someone confirmed it, or the older verified flag is set.
+    """
+    return bool(entry.confirmed_by.strip()) or entry.verified
 
 
 @dataclass(frozen=True)
@@ -443,6 +456,8 @@ class Lexicon:
             spoken, warning = _spoken_for(entry, target)
             if warning:
                 warnings.append(warning)
+            if not is_confirmed(entry):
+                warnings.append(f"{entry.term} is unconfirmed; using {spoken!r}.")
             parts.append(spoken)
             replacements.append(
                 Replacement(
@@ -460,6 +475,21 @@ class Lexicon:
             replacements=tuple(replacements),
             warnings=tuple(warnings),
         )
+
+
+def unconfirmed_hits(lexicon: Lexicon, text: str) -> tuple[str, ...]:
+    """Return lexicon terms in ``text`` that are not confirmed.
+
+    :param lexicon: Pronunciation lexicon.
+    :param text: Spoken line.
+    :returns: Terms in match order, each once.
+    """
+    found: list[str] = []
+    for _start, _end, entry in lexicon.hits(text):
+        if is_confirmed(entry) or entry.term in found:
+            continue
+        found.append(entry.term)
+    return tuple(found)
 
 
 def _spoken_for(entry: Entry, target: str) -> tuple[str, str | None]:
@@ -491,7 +521,18 @@ def _entry_from_obj(raw: object) -> Entry:
     """
     if not isinstance(raw, dict):
         raise LexiconError("Each lexicon entry must be an object.")
-    known = {"term", "cmu", "respelling", "ipa", "note", "match", "verified", "misheard"}
+    known = {
+        "term",
+        "cmu",
+        "respelling",
+        "ipa",
+        "note",
+        "match",
+        "verified",
+        "misheard",
+        "confirmed_by",
+        "confirmed_on",
+    }
     extra = set(raw) - known
     if extra:
         raise LexiconError(f"Unknown lexicon fields: {', '.join(sorted(extra))}.")
@@ -502,11 +543,28 @@ def _entry_from_obj(raw: object) -> Entry:
     if not isinstance(verified, bool):
         raise LexiconError(f"verified must be true or false for {term}.")
     strings = {}
-    for key in ("cmu", "respelling", "ipa", "note", "match", "misheard"):
+    for key in (
+        "cmu",
+        "respelling",
+        "ipa",
+        "note",
+        "match",
+        "misheard",
+        "confirmed_by",
+        "confirmed_on",
+    ):
         value = raw.get(key, "" if key != "match" else "insensitive")
         if not isinstance(value, str):
             raise LexiconError(f"{key} must be a string for {term}.")
         strings[key] = value
+    confirmed_by = strings["confirmed_by"].strip()
+    confirmed_on = strings["confirmed_on"].strip()
+    if confirmed_on and not confirmed_by:
+        raise LexiconError(f"{term} has confirmed_on without confirmed_by.")
+    if confirmed_on and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", confirmed_on):
+        raise LexiconError(f"confirmed_on must be YYYY-MM-DD for {term}.")
+    if confirmed_by and verified is not True:
+        verified = True
     return _check_entry(
         Entry(
             term=term,
@@ -517,6 +575,8 @@ def _entry_from_obj(raw: object) -> Entry:
             match=strings["match"],
             verified=verified,
             misheard=strings["misheard"],
+            confirmed_by=confirmed_by,
+            confirmed_on=confirmed_on,
         )
     )
 
@@ -659,7 +719,8 @@ def dump_lexicon(lexicon: Lexicon, path: Path) -> None:
 def _dump_entry(entry: Entry) -> dict[str, object]:
     """Serialize one lexicon entry.
 
-    Empty ``misheard`` is omitted so older files stay compact.
+    Empty ``confirmed_by``, ``confirmed_on``, and ``misheard`` are omitted
+    so older files stay compact.
 
     :param entry: Entry to write.
     :returns: JSON object.
@@ -673,6 +734,10 @@ def _dump_entry(entry: Entry) -> dict[str, object]:
         "match": entry.match,
         "verified": entry.verified,
     }
+    if entry.confirmed_by:
+        payload["confirmed_by"] = entry.confirmed_by
+    if entry.confirmed_on:
+        payload["confirmed_on"] = entry.confirmed_on
     if entry.misheard:
         payload["misheard"] = entry.misheard
     return payload

@@ -33,7 +33,7 @@ from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from normalize import Lexicon, LexiconError, load_lexicon
+from normalize import Lexicon, LexiconError, load_lexicon, unconfirmed_hits
 from timeline import ScriptError, parse_script
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
@@ -461,6 +461,7 @@ def beat_report(
     accepted: bool,
     alignment: Alignment,
     index: int | None = None,
+    unconfirmed: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Build the per-beat JSON record.
 
@@ -471,6 +472,7 @@ def beat_report(
     :param accepted: True when a take passed.
     :param alignment: Best take's alignment.
     :param index: Beat number, when known.
+    :param unconfirmed: Lexicon terms on the line that are not confirmed.
     :returns: JSON-ready dictionary. ``signal_not_proof`` is always true.
     """
     payload: dict[str, Any] = {
@@ -484,6 +486,7 @@ def beat_report(
         "last_ok": alignment.last_ok,
         "ratio": alignment.ratio,
         "signal_not_proof": True,
+        "unconfirmed": list(unconfirmed),
     }
     if index is not None:
         payload["index"] = index
@@ -587,6 +590,7 @@ def review_pronunciation_takes(
         competitor=competitor,
         attempts=log,
         accepted=accepted,
+        unconfirmed=unconfirmed_hits(lexicon, spoken),
         alignment=best_alignment,
         index=index,
     )

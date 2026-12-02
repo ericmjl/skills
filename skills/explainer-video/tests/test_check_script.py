@@ -156,6 +156,20 @@ def test_build_up_example_passes_check_script() -> None:
     assert "OK" in text
 
 
+def test_unconfirmed_terms_are_notes_and_the_build_up_still_passes() -> None:
+    """An existing unverified reading warns. It does not fail the script."""
+    script = parse_script(EXAMPLE.read_text(encoding="utf-8"))
+    report = review_script(script, load_lexicon(SKILL / "lexicon.json"))
+    assert report.ok, format_report(report)
+    assert report.issues == ()
+    note = next(
+        item for item in report.notes if item.startswith("Unconfirmed pronunciation:")
+    )
+    names = [part.strip(" .") for part in note.split(":", 1)[1].split(",")]
+    assert "pytest" in names
+    assert "pixi" not in names
+
+
 def test_check_cli_accepts_the_build_up_example() -> None:
     """The Typer command exits 0 on the worked build-up example."""
     result = RUNNER.invoke(app, ["check", str(EXAMPLE), "--lexicon", str(SKILL / "lexicon.json")])

@@ -27,7 +27,7 @@ from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from normalize import Lexicon, LexiconError, load_lexicon
+from normalize import Lexicon, LexiconError, load_lexicon, unconfirmed_hits
 from timeline import (
     FORMAT_BUILD_UP,
     FORMAT_SHORT,
@@ -316,6 +316,16 @@ def review_script(script: Script, lexicon: Lexicon) -> ScriptReport:
     jargon = missing_jargon(script, lexicon)
     if jargon:
         issues.append("Jargon is missing from lexicon.json: " + ", ".join(jargon))
+    pending: list[str] = []
+    seen: set[str] = set()
+    for beat in script.beats:
+        for term in unconfirmed_hits(lexicon, beat.spoken):
+            if term in seen:
+                continue
+            seen.add(term)
+            pending.append(term)
+    if pending:
+        notes.append("Unconfirmed pronunciation: " + ", ".join(pending) + ".")
     return ScriptReport(
         beats=tuple(beat_reports),
         total_words=total,

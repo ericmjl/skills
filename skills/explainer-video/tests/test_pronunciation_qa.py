@@ -307,6 +307,39 @@ def test_keep_best_ranks_by_edges_then_ratio(tmp_path: Path) -> None:
     ) == "keep-best"
 
 
+def test_review_records_unconfirmed_terms_and_still_accepts(tmp_path: Path) -> None:
+    """QA names unconfirmed lexicon hits and does not retry because of them."""
+    wav = tmp_path / "00.wav"
+
+    def synthesize() -> None:
+        wav.write_bytes(b"take")
+
+    def transcribe(_path: Path) -> str:
+        return "So you write pytest tests."
+
+    lexicon = _lex(Entry("pytest", respelling="pie test", verified=False))
+    record = review_pronunciation_takes(
+        wav,
+        spoken="So you write pytest tests.",
+        respelled="So you write pie test tests.",
+        lexicon=lexicon,
+        synthesize=synthesize,
+        transcribe=transcribe,
+        score_forced=lambda *_args, **_kwargs: {
+            "target": -1.0,
+            "competitor": None,
+            "margin": None,
+            "skipped": True,
+        },
+        score_phonemes=lambda *_args, **_kwargs: [],
+        attempts=1,
+        min_ratio=0.5,
+    )
+    assert record["accepted"] is True
+    assert record["unconfirmed"] == ["pytest"]
+    assert len(record["attempts"]) == 1
+
+
 def _lex(*entries: Entry) -> Lexicon:
     """Build a lexicon from entries.
 

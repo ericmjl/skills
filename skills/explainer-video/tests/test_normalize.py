@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -9,10 +10,13 @@ from normalize import (
     Entry,
     Lexicon,
     LexiconError,
+    dump_lexicon,
     emit_cmu,
+    is_confirmed,
     load_lexicon,
     load_pronunciations,
     preserve_sound_codes,
+    unconfirmed_hits,
     validate_cmu,
 )
 
@@ -85,7 +89,9 @@ def test_sound_codes_survive_digit_spellout() -> None:
 
 def test_apply_cosyvoice_uses_cmu_and_chatterbox_uses_respelling() -> None:
     """The same entry feeds each model's control."""
-    lex = _lex(Entry("pyjanitor", cmu="[P] [AY1]", respelling="pie janitor"))
+    lex = _lex(
+        Entry("pyjanitor", cmu="[P] [AY1]", respelling="pie janitor", verified=True)
+    )
     spoken = lex.apply("Use pyjanitor today.", "cosyvoice3")
     plain = lex.apply("Use pyjanitor today.", "chatterbox")
     assert spoken.text == "Use [P][AY1] today."
@@ -95,7 +101,7 @@ def test_apply_cosyvoice_uses_cmu_and_chatterbox_uses_respelling() -> None:
 
 def test_missing_cmu_falls_back_to_respelling() -> None:
     """CosyVoice still speaks when only a respelling is known."""
-    lex = _lex(Entry("pyjanitor", respelling="pie janitor"))
+    lex = _lex(Entry("pyjanitor", respelling="pie janitor", verified=True))
     result = lex.apply("pyjanitor", "cosyvoice3")
     assert result.text == "pie janitor"
     assert result.warnings == ("pyjanitor has no CMU pronunciation; used the respelling.",)
@@ -274,3 +280,85 @@ def test_merge_adds_a_term_and_keeps_a_verified_reading(tmp_path: Path) -> None:
     assert any(message.startswith("kept verified") for message in messages)
     assert any(message.startswith("conflict") for message in messages)
     assert any(message.startswith("added CI") for message in messages)
+
+
+def test_v6_fixture_loads_without_confirmation_fields(tmp_path: Path) -> None:
+    """A lexicon written before confirmed_by still loads, and dump omits the empty keys."""
+    source = Path(__file__).parent / "fixtures" / "lexicon.json"
+    lex = load_lexicon(source)
+    entry = lex.entries[0]
+    assert entry.confirmed_by == ""
+    assert entry.confirmed_on == ""
+    assert is_confirmed(entry) is False
+    dest = tmp_path / "lexicon.json"
+    dump_lexicon(lex, dest)
+    dumped = json.loads(dest.read_text(encoding="utf-8"))
+    assert "confirmed_by" not in dumped["entries"][0]
+    assert "confirmed_on" not in dumped["entries"][0]
+
+
+def test_confirmed_by_loads_and_marks_the_entry_verified(tmp_path: Path) -> None:
+    """confirmed_by implies verified, and a date without a person is rejected."""
+    path = tmp_path / "lexicon.json"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 6,
+                "updated": "2026-11-20",
+                "entries": [
+                    {
+                        "term": "marimo",
+                        "respelling": "muh ree moh",
+                        "verified": False,
+                        "confirmed_by": "eric",
+                        "confirmed_on": "2026-12-01",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    entry = load_lexicon(path).get("marimo")
+    assert entry is not None
+    assert entry.confirmed_by == "eric"
+    assert entry.confirmed_on == "2026-12-01"
+    assert entry.verified is True
+    assert is_confirmed(entry) is True
+    broken = tmp_path / "broken.json"
+    broken.write_text(
+        json.dumps(
+            {
+                "version": 6,
+                "updated": "2026-11-20",
+                "entries": [{"term": "marimo", "confirmed_on": "2026-12-01"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(LexiconError, match="confirmed_by"):
+        load_lexicon(broken)
+
+
+def test_verified_pixi_is_confirmed_and_does_not_eat_pixi_lock() -> None:
+    """Longest match still wins when the shorter term is already confirmed."""
+    lex = load_lexicon(SKILL / "lexicon.json")
+    pixi = lex.get("pixi")
+    assert pixi is not None
+    assert is_confirmed(pixi) is True
+    spoken = lex.apply("Commit pixi.lock now.", "chatterbox")
+    assert spoken.text == "Commit pixie dot lock now."
+    warning = lex.apply("Install with pytest.", "chatterbox")
+    assert any("unconfirmed" in item for item in warning.warnings)
+    hits = unconfirmed_hits(lex, "Install with pytest.")
+    assert "pytest" in hits
+    assert "pixi" not in unconfirmed_hits(lex, "Install with pixi.")
+
+
+def test_pixi_backfill_uses_the_new_fields() -> None:
+    """The one reading Eric already confirmed carries confirmed_by."""
+    entry = load_lexicon(SKILL / "lexicon.json").get("pixi")
+    assert entry is not None
+    assert entry.respelling == "pixie"
+    assert entry.confirmed_by == "eric"
+    assert entry.confirmed_on == "2026-11-20"
+    assert is_confirmed(entry) is True
