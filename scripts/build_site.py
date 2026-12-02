@@ -445,10 +445,10 @@ def topbar(home_href: str) -> str:
 </div></header>"""
 
 
-def hero() -> str:
+def hero(skill_count: int) -> str:
     return f"""<header class="site"><div class="wrap">
     <h1>Agent skills <span class="repo">ericmjl/skills</span></h1>
-    <p class="tagline">A library of $skill_count skills that teach coding agents to do real, repeatable work — review pull requests, run ML experiments, build marimo notebooks, make charts whose point is evident, and more. Free to install, MIT licensed.</p>
+    <p class="tagline">A library of {skill_count} skills that teach coding agents to do real, repeatable work — review pull requests, run ML experiments, build marimo notebooks, make charts whose point is evident, and more. Free to install, MIT licensed.</p>
     <div class="install"><code id="install-cmd">{INSTALL_CMD}</code><button type="button" id="install-copy">Copy</button></div>
     <nav>
       <a href="{REPO_URL}">GitHub repository</a>
@@ -647,7 +647,7 @@ def index_page(skills: list[Skill], skills_json: str) -> str:
         for s in skills
     )
     prompt_cards = "\n".join(card_block(c, "") for c in CARDS if c.get("home", True))
-    body = f"""{hero()}
+    body = f"""{hero(len(skills))}
 <main>
 <section id="skills">
   <h2>The skills</h2>
