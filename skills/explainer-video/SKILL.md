@@ -119,6 +119,20 @@ uv run skills/explainer-video/scripts/pronounce.py import PROJECT/pronunciations
 
 New terms are added. A verified entry is left alone. An unverified entry keeps a respelling it already has. The file may be a term-to-respelling map, a list of entries, or a lexicon-shaped object.
 
+### Confirm words before a full take
+
+Hear a hard word on its own before you pay for a full beat. Scan the script, then listen, then merge:
+
+```bash
+uv run skills/explainer-video/scripts/lexicon_review.py build PROJECT
+uv run skills/explainer-video/scripts/lexicon_review.py serve PROJECT
+uv run skills/explainer-video/scripts/lexicon_review.py merge PROJECT
+```
+
+`build` writes `PROJECT/audio/lexicon-review/`. It skips a term that is already confirmed (`confirmed_by`, or `verified: true` such as pixi). Run it on the machine that has the voice: the GB10 for `eric`, the Mac for `eric-mac`. `serve` prints a URL. When `tailscale ip -4` works, that URL is the Tailscale address, and a phone on the tailnet can open it. Otherwise it is `127.0.0.1` and the page is only on that machine. Tap the take that sounds right. If none do, type a respelling and submit it as a redo. `merge` writes only the tapped readings into `lexicon.json`, with `confirmed_by` set to `eric` and `confirmed_on` set to that day. A redo is not confirmed. The next `build` voices the redo and leaves confirmed words alone.
+
+`check_script.py` still fails when jargon has no lexicon entry. An entry that exists but is not confirmed is a note, not a failure. Pronunciation QA lists those terms on the beat report. The list does not by itself force another take. The phoneme score remains a signal, not proof.
+
 ### 4. Synthesize
 
 ```bash
@@ -190,6 +204,9 @@ PROJECT/
   audio/beats/00.qa.json           # pronunciation QA: signal, not proof
   audio/beats/00.prev.wav          # previous take, after a resynth
   audio/beats/00.spoken.prev.txt
+  audio/lexicon-review/index.html
+  audio/lexicon-review/manifest.json
+  audio/lexicon-review/decisions.json
   timeline.json
   voice_log.json               # per-beat pronunciation QA summary
   index.html
@@ -215,6 +232,7 @@ Verified on 2026-11-20, on this machine (x86_64, no NVIDIA GPU, Python 3.12):
 - The build-up example at `examples/ds-bootstrap-build-up/script.md` parses and `check_script.py` accepts it. A missing "That's X." punchline warns. Short budget, failure count, and sign-off defaults stay in force when Format is omitted.
 - CC BY attribution written to `credits.txt`, and left unwritten for CC0.
 - CLI `add`, `apply`, `import`, duplicate refusal, and `resynth --text-only`.
+- Lexicon review scanner, respelling rules, rank order, merge, the listening page, and the localhost server, with TTS, Whisper, and wav2vec2 mocked. Fun-CosyVoice3, Chatterbox, Whisper, and wav2vec2 are not loaded.
 - `check_script.py`: join order, the 15 to 18 word budget, the short sign-off, build-up punchline warning, Now/Finally recap on a build-up `but`, banned joins, jargon scan, docs mining, and a summary that prints `buts` and `warnings` rather than counting warnings as `failures`.
 - `ruff check` with [ruff.toml](ruff.toml), which ignores B008 because Typer options are function calls in defaults.
 - `bash -n` on `scripts/verify_render.sh`.
@@ -229,5 +247,6 @@ Untested, because the machine cannot run them:
 - The file tree from an earlier aarch64 render's `build_visuals.py` and `index.html`. This machine cannot reach that box, so the diagram here is a path tree driven by `delta`. If a later HTML should match that render exactly, those two files are the reference.
 - Mac MPS.
 - Loudness of a mixed render.
+- A real `espeak-ng` pass, a real review voiced on the GB10, and opening the page from a phone.
 
 Do not tell Eric a model was listened to unless a WAV from that run is in the project.

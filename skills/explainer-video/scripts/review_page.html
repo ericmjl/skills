@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lexicon review</title>
+  <style>
+    body { font-family: sans-serif; margin: 1rem auto; max-width: 42rem; }
+    .term { border-top: 1px solid #ccc; padding: 1rem 0; }
+    label, button { min-height: 44px; display: flex; align-items: center; gap: 0.5rem; }
+    button { min-width: 44px; }
+    audio { width: 100%; }
+    .take { margin: 0.5rem 0 0.75rem; }
+    input[type="text"] { min-height: 44px; width: 100%; }
+  </style>
+</head>
+<body data-voice="__VOICE__">
+  <h1>Lexicon review</h1>
+  <p>Listen to each take. Pick the one that sounds right, or type a respelling.</p>
+  <main id="terms">
+    <form>
+__SECTIONS__
+      <p><button type="submit">Save picks</button></p>
+      <p id="status"></p>
+    </form>
+  </main>
+  <script>
+document.querySelector("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const decisions = [];
+  for (const block of document.querySelectorAll("[data-term]")) {
+    const picked = block.querySelector("input[type=radio]:checked");
+    if (!picked) {
+      continue;
+    }
+    const term = block.dataset.term;
+    if (picked.value === "redo") {
+      const typed = block.querySelector("input[type=text]").value.trim();
+      decisions.push({term, choice: "redo", respelling: typed, source: "redo"});
+    } else {
+      decisions.push({
+        term,
+        choice: "candidate",
+        respelling: picked.dataset.respelling,
+        source: picked.dataset.source,
+      });
+    }
+  }
+  const response = await fetch("/decisions", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({version: 1, voice: document.body.dataset.voice, decisions}),
+  });
+  document.getElementById("status").textContent = response.ok
+    ? "Saved. You can merge this review."
+    : "Not saved.";
+});
+  </script>
+</body>
+</html>

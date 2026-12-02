@@ -18,6 +18,10 @@ Each entry:
 | `match` | `insensitive`, or `exact` when the lowercase word is ordinary English (`SMILES`, `Modal`, `Skills`). |
 | `verified` | True only after a listen. `pixi` is true. Every other seed is false, including `AI` ("ay eye"), `teammate` ("team mate"; the first render heard "tim mate"), and the build-up seeds (`git add dot` stays as written, `Diataxis` as "dye uh tax iss", `.env`, `pyproject.toml`, `pixi.lock`, `pytest`, `pyds-cli`, `cookiecutter`, `SKILL.md`, `.gitignore`). |
 | `misheard` | Optional. A wrong reading used as the forced-decoding competitor (`two-gigabyte` → `toe gigabyte`). |
+| `confirmed_by` | Who accepted the reading after listening. `eric` when he tapped it. Empty when nobody has. |
+| `confirmed_on` | `YYYY-MM-DD` for that acceptance. Omit the key when `confirmed_by` is empty. |
+
+`version` counts edits. A file at version 6 still loads. `confirmed_by` and `confirmed_on` are optional. Old readers that reject unknown keys cannot load a file that contains them. The skill and the lexicon ship together, so update this script in the same change as the first confirmed entry that uses the fields.
 
 CMU tokens are `[AA]` through `[ZH]`, with stress `0`, `1`, or `2` on vowels only. `X` is `[EH1] [K] [S]`. A consonant with a stress digit is rejected.
 

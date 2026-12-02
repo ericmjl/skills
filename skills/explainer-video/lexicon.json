@@ -1,6 +1,6 @@
 {
-  "version": 6,
-  "updated": "2026-11-20",
+  "version": 7,
+  "updated": "2026-12-02",
   "entries": [
     {
       "term": ".agents/skills/",
@@ -336,7 +336,9 @@
       "ipa": "ˈpɪksi",
       "note": "Confirmed by Eric on 2026-11-20.",
       "match": "insensitive",
-      "verified": true
+      "verified": true,
+      "confirmed_by": "eric",
+      "confirmed_on": "2026-11-20"
     },
     {
       "term": "pixi.lock",
