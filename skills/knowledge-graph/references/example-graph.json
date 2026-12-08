@@ -1,0 +1,83 @@
+{
+  "schema": {
+    "entity_types": {
+      "drug": {
+        "required": ["id", "name", "type", "identifiers"],
+        "derived_only": ["targets", "indications"]
+      },
+      "target": {
+        "required": ["id", "name", "type"],
+        "derived_only": ["inhibited_by"]
+      },
+      "disease": {
+        "required": ["id", "name", "type", "identifiers"],
+        "derived_only": ["treated_by"]
+      }
+    },
+    "id_patterns": {
+      "chembl.compound": "chembl\\.compound:CHEMBL\\d+",
+      "MONDO": "MONDO:\\d{7}",
+      "local": "local:[a-z0-9-]+"
+    },
+    "relationships": {
+      "inhibits": {"subject": ["drug"], "object": ["target"]},
+      "treats": {"subject": ["drug"], "object": ["disease"]}
+    },
+    "edge_required": ["primary_source", "method"]
+  },
+  "entities": [
+    {
+      "id": "chembl.compound:CHEMBL941",
+      "type": "drug",
+      "name": "Imatinib",
+      "aliases": ["Gleevec", "Glivec", "STI-571"],
+      "identifiers": {"drugbank": "drugbank:DB00619"},
+      "drug_class": "small molecule",
+      "approval_year": 2001
+    },
+    {
+      "id": "local:bcr-abl",
+      "type": "target",
+      "name": "BCR-ABL fusion protein",
+      "aliases": ["BCR-ABL1"],
+      "definition": "Fusion protein made from the BCR and ABL1 genes; it has no identifier of its own in the source registries, so the graph mints a local one."
+    },
+    {
+      "id": "MONDO:0011996",
+      "type": "disease",
+      "name": "chronic myeloid leukemia",
+      "aliases": ["CML", "chronic myelogenous leukemia"],
+      "identifiers": {"mondo": "MONDO:0011996"}
+    }
+  ],
+  "relationships": [
+    {
+      "subject": "chembl.compound:CHEMBL941",
+      "predicate": "inhibits",
+      "object": "local:bcr-abl",
+      "primary_source": "drugbank:DB00619",
+      "aggregator_sources": [],
+      "method": "curated",
+      "retrieved": "2026-12-08",
+      "confidence": "high, curated mechanism of action"
+    },
+    {
+      "subject": "chembl.compound:CHEMBL941",
+      "predicate": "treats",
+      "object": "MONDO:0011996",
+      "primary_source": "drugbank:DB00619",
+      "aggregator_sources": [],
+      "method": "curated",
+      "retrieved": "2026-12-08",
+      "confidence": "high, labeled indication"
+    }
+  ],
+  "questions": [
+    {
+      "text": "What does imatinib inhibit?",
+      "subject": "chembl.compound:CHEMBL941",
+      "predicate": "inhibits",
+      "expect": ["local:bcr-abl"]
+    }
+  ]
+}
