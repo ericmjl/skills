@@ -37,6 +37,24 @@ The "leftover compat paths" lens in Stage B adapts one question from
 legacy paths being preserved for compatibility that no one depends on?"
 The wording is paraphrased.
 
+## 2026-12-07 upgrade sources (all MIT, paraphrased)
+
+- Spec-fidelity check in Stage A: the Standards/Spec axis of
+  [mattpocock/skills](https://github.com/mattpocock/skills)
+  (`skills/engineering/code-review/SKILL.md`, commit `b2fb441`). Spec
+  findings quote the claim; missing / scope-creep / looks-wrong triage is
+  paraphrased from its Spec sub-agent brief.
+- Mutation check on new tests and the clean-checkout rule before running
+  verification commands:
+  [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills)
+  (`skills/code-review-and-quality/SKILL.md`, commit `57d90c8`), steps 2
+  and 5 of its review process.
+- The receiving-side pattern in `references/receiving-review.md`
+  (verify-first, clarify-all-before-any, implementation order, pushback
+  and reply discipline):
+  [obra/superpowers](https://github.com/obra/superpowers)
+  (`skills/receiving-code-review/SKILL.md`, commit `22f0b46`).
+
 ## MIT License (poteto/how)
 
 MIT License
