@@ -8,12 +8,25 @@ instructions available to the reviewer and remove both from the program.
 ## Optional log
 
 Before running `next`, place a live voice-editing tool's log beside its
-recording. For `lesson.mov`, use `raw/lesson.mov.edits.json`. Use seconds
+recording. Choose one format per recording. For JSON, use
+`raw/lesson.mov.edits.json`. Use seconds
 from the start of this recording. Subtract the recording start time from
 wall-clock timestamps first.
 
 ```json
 [{"time":42.3,"edit":"Changed the title to Results"}]
+```
+
+For Markdown, use `raw/lesson.mov.edits.md`. Write one edit per line with
+a bracketed timestamp or a timestamp followed by a colon and a space.
+Use seconds, minutes and seconds, or hours, minutes and seconds. Headings
+and blank lines are optional.
+
+```markdown
+- [00:42.3] Changed the title to Results
+- 45.2s: Shortened the introduction
+- 62: Corrected a figure label
+- [01:02:03] Added the closing question
 ```
 
 The transcript pass attaches each event to the nearest spoken interval,

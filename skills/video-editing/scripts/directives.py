@@ -91,10 +91,42 @@ def classify(rows):
         )
 
 
+def log_path(src):
+    choices = [src.with_name(src.name + ".edits." + ext) for ext in ("json", "md")]
+    if any(p.is_symlink() for p in choices) or all(p.exists() for p in choices):
+        raise ValueError("Provide one ordinary JSON or Markdown log per recording")
+    return next((p for p in choices if p.exists()), None)
+
+
+def events_for(src):
+    path = log_path(src)
+    if not path:
+        return []
+    if path.suffix == ".json":
+        items = read(path)
+        if not isinstance(items, list):
+            raise ValueError("Expected an array of live edits")
+        return items
+    events = []
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = re.fullmatch(r"(?:[-*+]\s+)?(?:\[([\d:.]+)s?\]\s*:?\s+|([\d:.]+)s?\s*:\s+)(.+)", line)
+        stamp = (match[1] or match[2]) if match else ""
+        if not re.fullmatch(r"(?:\d+:)?(?:[0-5]?\d:)?\d+(?:\.\d+)?", stamp):
+            raise ValueError(f"Invalid live edit on line {number}")
+        parts = list(map(float, stamp.split(":")))
+        if any(x >= 60 for x in parts[1:]):
+            raise ValueError(f"Invalid clock on line {number}")
+        seconds = sum(x * 60**i for i, x in enumerate(reversed(parts)))
+        events.append(dict(time=seconds, edit=match[3].strip()))
+    return events
+
+
 def analyze(src, folder):
     duration = length(src) / 60
-    log = src.with_name(src.name + ".edits.json")
-    events = read(log) if log.exists() else []
+    events = events_for(src)
     rows = []
     cursor = 0
     for segment in read(folder / "transcript_a.json"):

@@ -19,6 +19,14 @@ from timeline import FPS
 TYPES = ["retake", "silence", "reorder", "subtitle", "dub", "join", "meta", "command", "highlight"]
 
 
+def revision_data(video, data, media_path=None):
+    payload = json.dumps(dict(data, video=quote(video.name)), ensure_ascii=False, allow_nan=False)
+    with (media_path or video).open("rb") as stream:
+        identity = hashlib.file_digest(stream, "sha256").hexdigest()
+    revision = hashlib.sha256((identity + payload).encode()).hexdigest()
+    return payload, revision
+
+
 def page(video, data, media_path=None):
     from media import probe
 
@@ -49,10 +57,7 @@ def page(video, data, media_path=None):
     for m in data["markers"]:
         if any(target not in ids or target == m["id"] for target in m.get("links", [])):
             raise ValueError("Unknown directive link")
-    payload = json.dumps(dict(data, video=quote(video.name)), ensure_ascii=False, allow_nan=False)
-    with (media_path or video).open("rb") as stream:
-        identity = hashlib.file_digest(stream, "sha256").hexdigest()
-    revision = hashlib.sha256((identity + payload).encode()).hexdigest()
+    payload, revision = revision_data(video, data, media_path)
     template = (Path(__file__).resolve().parents[1] / "references/review.html").read_text()
     return template.replace("REVISION_ID", revision).replace(
         "REVIEW_DATA", payload.replace("<", "\\u003c")

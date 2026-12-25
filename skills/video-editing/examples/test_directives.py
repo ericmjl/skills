@@ -44,6 +44,12 @@ subprocess.run(
     check=True,
 )
 atom(raw / "lesson.mp4.edits.json", [dict(time=5.4, edit="Title: Results")])
+assert talk.directives.events_for(src) == [dict(time=5.4, edit="Title: Results")]
+(raw / "lesson.mp4.edits.json").unlink()
+(raw / "lesson.mp4.edits.md").write_text(
+    "- [00:05.4] Title: Results\n- 5.6s: Edit sentence\n- [00:00:05.8] Done\n- 6.1: Next"
+)
+assert [r["time"] for r in talk.directives.events_for(src)] == [5.4, 5.6, 5.8, 6.1]
 rows = read(here / "transcript.json")
 
 
@@ -97,3 +103,29 @@ with (
     assert sum(len(m.get("links", [])) for m in markers) == 2
     assert not any(x["instruction"] in (folder / "final.srt").read_text() for x in data["directives"])
     print("Passed", len(markers), "markers")
+    export = root / "exported.json"
+    revision = html.split('revision="')[1].split('"')[0]
+    answers = [
+        dict(id=m["id"], status=["approved", "rejected", "pending"][i % 3], note="Review this")
+        for i, m in enumerate(markers)
+    ]
+    cmd = [
+        "uv",
+        "run",
+        str(here.parent / "scripts/talk.py"),
+        "apply-review",
+        str(root),
+        "--decisions",
+        str(export),
+    ]
+    before = (d / "edl.json").read_bytes()
+    atom(export, dict(revision=revision, decisions=answers))
+    subprocess.run(cmd, check=True)
+    record = folder / "review_decisions.json"
+    saved = read(record)
+    assert saved["decisions"] == [dict(a, marker=m) for a, m in zip(answers, markers)]
+    atom(export, dict(revision="stale", decisions=answers))
+    failed = subprocess.run(cmd, capture_output=True, text=True)
+    assert failed.returncode and "Review revision" in failed.stderr
+    assert read(record) == saved and (d / "edl.json").read_bytes() == before
+    print("Markdown log and review import passed")
