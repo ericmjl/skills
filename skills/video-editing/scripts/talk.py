@@ -19,6 +19,7 @@ import calibrate
 import directives
 import language
 import media
+import multitrack
 import records
 import review_page
 import wordcheck
@@ -30,7 +31,9 @@ RUNTIME = 5
 
 def key(path):
     name = path.stem
-    stamp = re.search(r"(\d{4}-\d\d-\d\d)(?: at | )(\d{1,2})[.-](\d\d)[.-](\d\d)\s*(AM|PM)?", name, re.I)
+    stamp = re.search(
+        r"(\d{4}-\d\d-\d\d)(?: at | )(\d{1,2})[.-](\d\d)[.-](\d\d)\s*(AM|PM)?", name, re.I
+    )
     if stamp:
         date, h, m, s, ampm = stamp.groups()
         hour = int(h)
@@ -80,7 +83,29 @@ class Session:
         self.data = safe(self.rough / "_data")
         self.final = safe(self.root / "final")
 
+    def tracks(self):
+        return multitrack.project(self.raw, EXT)
+
+    def signature(self, p):
+        config = self.tracks()
+        if not config:
+            return fingerprint(p)
+        if config["voice"] != p.name:
+            raise ValueError("Project changed. Run status again.")
+        return [
+            *fingerprint(p),
+            config,
+            *[fingerprint(self.raw / v["file"]) for v in config["videos"]],
+        ]
+
+    def busy(self, p):
+        config = self.tracks()
+        return active(p) or bool(config and any(active(self.raw / v["file"]) for v in config["videos"]))
+
     def sources(self):
+        config = self.tracks()
+        if config:
+            return [self.raw / config["voice"]]
         paths = sorted(
             (
                 p
@@ -123,7 +148,21 @@ class Session:
         s = self.state(p)
         return (
             s.get("version") == RUNTIME
-            and s.get("raw") == fingerprint(p)
+            and s.get("raw") == self.signature(p)
+            and (
+                not self.tracks()
+                or (
+                    safe(d / "sync.json").is_file()
+                    and digest(d / "sync.json") == s.get("sync")
+                    and (
+                        s.get("proxy") is None
+                        or (
+                            safe(d / "original.mp4").is_file()
+                            and fingerprint(d / "original.mp4") == s["proxy"]
+                        )
+                    )
+                )
+            )
             and s.get("log") == log_digest(p)
             and all(
                 safe(d / f).is_file()
@@ -159,10 +198,14 @@ class Session:
             return False
         if s["decision"].get("skip"):
             return True
+        if self.tracks() and (
+            not safe(d / "layout.json").is_file() or digest(d / "layout.json") != s.get("layout")
+        ):
+            return False
         return all(q.is_file() and fingerprint(q) == s.get(q.suffix.lower()) for q in (mov, srt))
 
     def snapshot(self):
-        return [[p.name, *fingerprint(p)] for p in self.sources()]
+        return [[p.name, *self.signature(p)] for p in self.sources()]
 
     def stage(self, p):
         if not self.prepared(p):
@@ -214,10 +257,10 @@ class Session:
                 if (refresh or not self.prepared(p)) and (not selected or p.name == selected)
             ]
             for p in pending:
-                sig = fingerprint(p)
+                sig = self.signature(p)
                 if p not in seen or seen[p][0] != sig:
                     seen[p] = sig, time.monotonic()
-                if not sig[0] or time.monotonic() - seen[p][1] < settle or active(p):
+                if not sig[0] or time.monotonic() - seen[p][1] < settle or self.busy(p):
                     continue
                 d, mov, srt = self.paths(p)
                 old = self.state(p)
@@ -229,11 +272,20 @@ class Session:
                 scratch.mkdir(parents=True)
                 try:
                     terms = language.glossary(self.data / "glossary.json")
+                    config = self.tracks()
+                    extra = {}
+                    if config:
+                        multitrack.sync(self.raw, config, scratch)
+                        proxy = scratch / "original.mp4"
+                        extra = dict(
+                            sync=digest(scratch / "sync.json"),
+                            proxy=fingerprint(proxy) if proxy.exists() else None,
+                        )
                     recognize(p, scratch, language.prompt(prompt, terms), lang)
                     log = log_digest(p)
-                    parsed = directives.analyze(p, scratch)
+                    parsed = directives.analyze(p, scratch, multi=bool(config))
                     cuts = directives.cuts(parsed)
-                    if sig != fingerprint(p) or active(p) or log != log_digest(p):
+                    if sig != self.signature(p) or self.busy(p) or log != log_digest(p):
                         raise RuntimeError("Recording changed during analysis. Retry when closed.")
                     atom(
                         scratch / "decisions.json",
@@ -248,7 +300,10 @@ class Session:
                             notes=[r["instruction"] for r in parsed["directives"] if not r["applied"]],
                         ),
                     )
-                    atom(scratch / "state.json", dict(version=RUNTIME, raw=sig, language=lang, log=log))
+                    atom(
+                        scratch / "state.json",
+                        dict(version=RUNTIME, raw=sig, language=lang, log=log, **extra),
+                    )
                     if d.exists():
                         if not old:
                             raise ValueError("Unknown analysis folder")
@@ -285,6 +340,8 @@ class Session:
             d.replace(backup / "_data" / d.name)
         elif (d / "edl.json").exists():
             (d / "edl.json").replace(backup / "edl.json")
+            if s.get("layout") and safe(d / "layout.json").exists():
+                (d / "layout.json").replace(backup / "layout.json")
             atom(backup / "decisions.json", s.get("decision"))
             qa = safe(d / "word_check.json")
             if qa.exists():
@@ -293,7 +350,7 @@ class Session:
                 atom(backup / "word_review.json", s["word_review"])
 
     def confirm_words(self, p, check_id, reasons):
-        if self.stage(p) != "word_review" or active(p):
+        if self.stage(p) != "word_review" or self.busy(p):
             raise ValueError("Select a recording with pending word issues")
         d, unused, unused = self.paths(p)
         s = self.state(p)
@@ -318,7 +375,7 @@ class Session:
         s.pop("word_review", None)
 
     def render(self, p):
-        if not self.prepared(p) or active(p):
+        if not self.prepared(p) or self.busy(p):
             raise ValueError("Wait for a closed, analyzed recording")
         if self.rendered(p):
             state = self.stage(p)
@@ -364,18 +421,29 @@ class Session:
                     shutil.copyfile(safe(d / name), scratch / name)
                 atom(scratch / "decisions.json", dict(decision, term_hits=hits))
                 (scratch / "source.mov").symlink_to(p)
+                config = self.tracks()
+                if config:
+                    if not s["proxy"]:
+                        raise ValueError(
+                            "Unresolved sync. Supply offsets in multitrack.json and repeat next."
+                        )
+                    for name in ("directives.json", "sync.json"):
+                        shutil.copyfile(safe(d / name), scratch / name)
                 with workspace(scratch):
-                    media.checked_render(s["language"])
+                    media.checked_render(s["language"], (self.raw, config) if config else None)
             if (
                 self.inputs(d) != inputs
-                or fingerprint(p) != s["raw"]
-                or active(p)
+                or not self.prepared(p)
+                or self.busy(p)
                 or read(d / "decisions.json") != decision
             ):
                 raise ValueError("Input changed. Repeat review.")
             if mov.exists() or srt.exists() or (d / "edl.json").exists():
                 self.archive(p)
             if not decision.get("skip"):
+                if config:
+                    (scratch / "layout.json").replace(d / "layout.json")
+                    s["layout"] = digest(d / "layout.json")
                 (scratch / "clip.mov").replace(mov)
                 (scratch / "clip.srt").replace(srt)
                 s.update({".mov": fingerprint(mov), ".srt": fingerprint(srt)})
@@ -395,7 +463,7 @@ class Session:
 
     def manifest(self):
         paths = self.sources()
-        if not paths or not all(self.rendered(p) and not active(p) for p in paths):
+        if not paths or not all(self.rendered(p) and not self.busy(p) for p in paths):
             raise ValueError("Missing, changed, open or unreviewed sources. Run status.")
         for p in paths:
             state = self.stage(p)
@@ -438,7 +506,11 @@ class Session:
                 for note in [*notes, *warnings]:
                     print("  Review:", note)
             for i, item in enumerate(data["issues"], 1):
-                print("Pending" if i in pending else "Handled", i, json.dumps(item, ensure_ascii=False))
+                print(
+                    "Pending" if i in pending else "Handled",
+                    i,
+                    json.dumps(item, ensure_ascii=False),
+                )
             print("Decision list", path)
         if pending:
             message = "Awaiting user decisions or application for issue(s) " + ", ".join(
@@ -546,7 +618,11 @@ class Session:
         data = read(media_path.with_suffix(".markers.json"))
         body, revision = review_page.revision_data(media_path, data)
         export = read(path)
-        if payload != data or f'revision="{revision}"' not in html or export.get("revision") != revision:
+        if (
+            payload != data
+            or f'revision="{revision}"' not in html
+            or export.get("revision") != revision
+        ):
             raise ValueError("Review revision does not match the current delivery")
         rows = export.get("decisions")
         markers = data["markers"]
@@ -562,11 +638,45 @@ class Session:
             ):
                 raise ValueError("Invalid review entry for " + m["id"])
             records.append(dict(id=m["id"], status=row["status"], note=row["note"], marker=m))
+            if "layout" in row:
+                if m["type"] != "layout" or row["layout"] not in m["options"]:
+                    raise ValueError("Invalid layout override")
+                records[-1]["layout"] = row["layout"]
         dest = safe(folder / "review_decisions.json")
         if dest.exists():
             shutil.copyfile(dest, folder / ("review_decisions-" + uuid.uuid4().hex + ".json"))
         atom(dest, dict(video=video, revision=revision, decisions=records))
         print("Review recorded without changing the cut", dest)
+
+    def use_layouts(self):
+        """Copy explicitly reviewed shots into the current edit without changing its clock."""
+        if not self.tracks():
+            raise ValueError("Layout choices require a simultaneous recording")
+        folder = self.assembly()[0]
+        record = read(folder / "review_decisions.json")
+        delivered = safe(folder / "delivered.html").read_text()
+        if f'revision="{record["revision"]}"' not in delivered:
+            raise ValueError("Import decisions from the latest delivery first")
+        d = self.paths(self.sources()[0])[0]
+        plan = read(d / "layout.json")
+        decision = read(d / "decisions.json")
+        choices = dict(decision.get("layouts", {}))
+        for row in record["decisions"]:
+            marker = row["marker"]
+            if marker["type"] != "layout" or row["status"] != "approved" or "frame" not in marker:
+                continue
+            frame = str(marker["frame"])
+            choices[frame] = dict(choices.get(frame, {}), layout=row.get("layout", marker["layout"]))
+        if not choices:
+            raise ValueError("No approved layouts. Resolve rejected shots in the review page.")
+        retry = read(d / "word_check.json").get("retry", {})
+        if retry.get("accepted"):
+            for pair in retry["extended"]:
+                decision["protect"].append(pair)
+                decision["protect_reasons"].append("Keep the verified word boundary.")
+        decision.update(layouts=choices, layout_clips=plan["clips"])
+        atom(d / "decisions.json", decision)
+        print("Layout choices saved. Render", d.name)
 
     def deliver(self, base):
         if not re.fullmatch(r"\d{8}(?:_v\d+)?", base):
@@ -671,6 +781,7 @@ def main():
             "localize",
             "deliver",
             "apply-review",
+            "use-layouts",
         ],
     )
     a.add_argument("project", type=Path)
@@ -695,6 +806,8 @@ def main():
     session.data.mkdir(parents=True, exist_ok=True)
     with safe(session.data / "session.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.command == "use-layouts":
+            return session.use_layouts()
         if args.command == "apply-review":
             if not args.decisions:
                 a.error("apply-review requires --decisions")

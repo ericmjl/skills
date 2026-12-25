@@ -81,6 +81,9 @@ passage on the cut clock. Check the target before setting decisions reviewed.
 To undo a mistaken target removal, clear its applied flag and remove only
 the target range and reason. Keep the instruction cut.
 
+For `layout`, verify the target passage and the resulting shot in the
+[layout plan](multitrack.md). Check the linked marker on the review page.
+
 For `title`, `b-roll`, `zoom`, `subtitle`, `reorder` and `note`, or a target
 that needs judgment, read the instruction in context. Leave it as a note
 with `applied:false` until verified. Correct subtitle text in the assembly,

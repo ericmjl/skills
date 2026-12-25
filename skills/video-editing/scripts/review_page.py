@@ -16,7 +16,18 @@ from calibrate import milliseconds
 from language import parse_srt, write_text
 from timeline import FPS
 
-TYPES = ["retake", "silence", "reorder", "subtitle", "dub", "join", "meta", "command", "highlight"]
+TYPES = [
+    "retake",
+    "silence",
+    "reorder",
+    "subtitle",
+    "dub",
+    "join",
+    "meta",
+    "command",
+    "highlight",
+    "layout",
+]
 
 
 def revision_data(video, data, media_path=None):
@@ -42,6 +53,12 @@ def page(video, data, media_path=None):
             )
         ):
             raise ValueError("Invalid marker or duplicate ID")
+        if m["type"] == "layout" and (
+            not isinstance(m.get("options"), list)
+            or m.get("layout") not in m["options"]
+            or any(name not in ("camera", "screen", "pip", "side-by-side") for name in m["options"])
+        ):
+            raise ValueError("Specify the current layout and available options")
         ids.add(m["id"])
         for a, b in (("start", "end"), ("sourceStart", "sourceEnd")):
             if (
@@ -88,6 +105,11 @@ def build(session, d, rows, base):
         edl = read(folder / "edl.json")
 
         length = edl["source_frames"]
+        source = (
+            "../rough_cut/_data/" + p.name + "/original.mp4"
+            if session.tracks() and session.state(p).get("proxy")
+            else "../raw/" + p.name
+        )
 
         def add(kind, at, a, b, reason, left=None):
             pos = bisect_left(positions, at)
@@ -97,7 +119,7 @@ def build(session, d, rows, base):
                     type=kind,
                     start=at,
                     end=at,
-                    source="../raw/" + p.name,
+                    source=source,
                     sourceStart=a / FPS,
                     sourceEnd=b / FPS,
                     reason=reason,
@@ -117,7 +139,7 @@ def build(session, d, rows, base):
                 " ".join(decision["notes"]),
                 read(folder / "transcript_b.json")["text"][:90],
             )
-            link(markers, folder, edl, offset, "../raw/" + p.name)
+            link(markers, folder, edl, offset, source)
             continue
         first = edl["clips"][0]["f0"]
         if offset or natural[index] != p:
@@ -158,7 +180,26 @@ def build(session, d, rows, base):
             if cursor < stop:
                 add("silence", at, cursor, stop, "Trim the pause outside protected speech.")
             cursor = c["f1"]
-        link(markers, folder, edl, offset, "../raw/" + p.name)
+        link(markers, folder, edl, offset, source)
+        if session.tracks():
+            plan = read(folder / "layout.json")
+            previous = ""
+            for shot in plan["shots"]:
+                a, b = shot["intervals"][0][0], shot["intervals"][-1][1]
+                add("layout", (offset + shot["start"]) / FPS, a, b, shot["reason"], previous)
+                previous = shot["layout"]
+                markers[-1].update(
+                    end=(offset + shot["end"]) / FPS,
+                    after=previous,
+                    layout=previous,
+                    options=plan["options"],
+                    frame=shot["start"],
+                )
+                for marker in markers:
+                    note = marker.get("directive")
+                    if note and note["id"] == shot.get("directive"):
+                        note["applied"] = True
+                        marker["links"].append(markers[-1]["id"])
         offset += edl["frames"]
     changes = {v["id"]: v for v in read(d / "timing.json")["changes"]}
     original = parse_srt(d / "original.srt", offset / FPS)
@@ -188,9 +229,13 @@ def build(session, d, rows, base):
                 )
             )
     if (d / "extra.json").exists():
-        markers.extend(read(d / "extra.json"))
+        extra = read(d / "extra.json")
+        if any(m["type"] == "layout" for m in extra):
+            raise ValueError("Edit layouts through decisions.json instead of extra.json")
+        markers.extend(extra)
     data = dict(
-        markers=sorted(markers, key=lambda m: m["start"]), captions=read(d / "translations.json")["cues"]
+        markers=sorted(markers, key=lambda m: m["start"]),
+        captions=read(d / "translations.json")["cues"],
     )
     atom(d / "markers.json", data)
     html = page(Path(base + ".mp4"), data, d / "final.mp4")

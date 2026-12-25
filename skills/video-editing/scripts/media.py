@@ -129,11 +129,11 @@ def signal_outside(start, end):
 
 def length(path):
     info = probe(path)
-    v = next(s for s in info["streams"] if s["codec_type"] == "video")
+    v = next((s for s in info["streams"] if s["codec_type"] == "video"), info["streams"][0])
     return round(float(v.get("duration", info["format"]["duration"])) * FPS)
 
 
-def render(decisions):
+def render(decisions, multi=None):
     frames = length("source.mov")
     source_audio()
     edl = timeline(
@@ -153,24 +153,42 @@ def render(decisions):
     vf = "fps=fps=60:start_time=0,select='" + expr + "',settb=expr=1/60,setpts=N,"
     vf += "scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,"
     vf += "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1"
-    Path("select.txt").write_text(vf)
+    if multi:
+        import layout
+
+        raw, config = multi
+        tracks = read("sync.json")["videos"]
+        plan = layout.plan(raw, config, tracks, edl, decisions)
+        save("layout.json", plan)
+        args = layout.graph(raw, tracks, plan, edl, expr)
+        audio_index = len(args) // 2
+        filters = ["-/filter_complex", "views.txt", "-map", "[out]"]
+        if config.get("denoise"):
+            # Compensate the denoiser's 25 ms delay at 48 kHz, including its tail.
+            count = edl["frames"] * SAMPLES
+            filters += [
+                "-af",
+                "apad=pad_len=1200,afftdn=nr=6:nf=-45,atrim=start_sample=1200,"
+                f"asetpts=N/SR/TB,apad=whole_len={count},atrim=end_sample={count}",
+            ]
+    else:
+        Path("select.txt").write_text(vf)
+        args = ["-i", "source.mov"]
+        audio_index = 1
+        filters = ["-map", "0:v:0", "-/filter:v", "select.txt"]
     run(
         "ffmpeg",
         "-nostdin",
         "-v",
         "error",
         "-xerror",
-        "-i",
-        "source.mov",
+        *args,
         *PCM,
         "-i",
         "cut.pcm",
+        *filters,
         "-map",
-        "0:v:0",
-        "-map",
-        "1:a:0",
-        "-/filter:v",
-        "select.txt",
+        f"{audio_index}:a:0",
         "-fps_mode",
         "passthrough",
         "-c:v",
@@ -250,19 +268,19 @@ def audit(lang):
     )
 
 
-def checked_render(lang):
+def checked_render(lang, multi=None):
     from wordcheck import enlarge, improved
 
     decision = read("decisions.json")
-    render(decision)
+    render(decision, multi)
     initial = audit(lang)
     spans = enlarge(initial, read("edl.json"), decision, sound_at_edge)
     chosen = initial
-    if spans:
-        files = ["clip.mov", "clip.srt", "edl.json"]
+    if spans and not decision.get("layouts"):
+        files = ["clip.mov", "clip.srt", "edl.json"] + (["layout.json"] if multi else [])
         for name in files:
             Path(name).replace("first-" + name)
-        render(dict(decision, protect=decision.get("protect", []) + spans))
+        render(dict(decision, protect=decision.get("protect", []) + spans), multi)
         candidate = audit(lang)
         if improved(initial, candidate, spans):
             chosen = candidate
@@ -324,7 +342,19 @@ def join(count):
                 "-",
                 output=v,
             )
-            run("ffmpeg", "-nostdin", "-v", "error", "-i", path, "-map", "0:a:0", *PCM, "-", output=a)
+            run(
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                path,
+                "-map",
+                "0:a:0",
+                *PCM,
+                "-",
+                output=a,
+            )
             n += edl["frames"]
             if a.tell() != n * SAMPLES * 4:
                 raise ValueError("Unexpected PCM length at part " + str(i))

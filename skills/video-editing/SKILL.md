@@ -2,7 +2,7 @@
 name: video-editing
 description: >-
   Edit one long take with spoken editing instructions or segmented talks, lectures, course videos and paper walkthroughs in English,
-  Chinese or both. Transcribe raw footage, identify retakes and pauses, render
+  Chinese or both. Sync separate voice, camera and screen recordings, choose layouts, transcribe raw footage, identify retakes and pauses, render
   a rough cut, prepare three subtitle tracks and make an offline HTML page for
   looping, comparing and approving edits. Optionally dub a finished talk into English.
 license: MIT
@@ -18,6 +18,9 @@ Originally written by Eric Chen; translated and adapted by Eric Ma.
 
 Start with one continuous recording, including any conversation with a live
 voice-editing tool. You can also work through multiple recordings in order.
+For a separate microphone and simultaneous cameras or screen captures, follow
+[Edit simultaneous recordings](references/multitrack.md). Use the voice filename
+for the whole take and check sync before approving cuts.
 
 Use this skill when someone gives you footage to edit or wants to review a cut.
 Start with the review page if they already have a video and a list of edits.
