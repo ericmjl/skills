@@ -15,7 +15,7 @@ button,select,input,textarea{font:inherit;background:#202a30;color:inherit;borde
 button,select{cursor:pointer}button:hover,button[aria-pressed=true]{background:#32444b;border-color:#9dd9d3}
 #export{color:#082522;background:#91e4cd;font-weight:650}#approve{color:#91e4cd}#reject{color:#ffa18b}
 #pad{width:70px}textarea{width:100%;resize:vertical}
-#track{height:58px;background:repeating-linear-gradient(90deg,#29343a 0 1px,#1c252b 1px 10%);position:relative;margin:14px 4px}
+#track{height:84px;background:repeating-linear-gradient(90deg,#29343a 0 1px,#1c252b 1px 10%);position:relative;margin:14px 4px}
 #track button{border:0;position:absolute;min-width:5px;height:8px;padding:0;transform:translateX(-2px)}
 #cursor{position:absolute;top:0;bottom:0;width:2px;background:white;pointer-events:none}
 #legend{font-size:13px;gap:14px}
@@ -40,14 +40,14 @@ aside{max-height:86vh;overflow:auto}#list button{display:block;width:100%;text-a
 <div class="bar"><button id="approve">Approve</button><button id="reject">Reject</button><button id="reset">Undecided</button><span id="status" role="status"></span></div>
 <textarea id="note" rows="2" aria-label="Marker note" placeholder="Note for this edit"></textarea>
 <footer>← / → move · L loop · Y approve · N reject · A / B set loop bounds. Export before moving the project.</footer>
-</section><aside id="list" aria-label="Edits"></aside></main>
+</section><aside><details open id="panel"><summary>Directives</summary><div id="directives"></div></details><div id="list" aria-label="Edits"></div></aside></main>
 <script type="application/json" id="data">REVIEW_DATA</script>
 <script>
 "use strict";
 const el=id=>document.getElementById(id), v=el("player"), data=JSON.parse(el("data").textContent);
 const edits=data.markers, revision="REVISION_ID", key="review-"+revision;
-const labels={retake:"Retake removed",silence:"Silence trimmed",reorder:"Reorder",subtitle:"Subtitle fix",dub:"Dub segment",join:"Join"};
-const colors=["#ff9c7d","#6ec8ff","#e2adff","#f4d36a","#7ee6ba","#c2cdd4"];
+const labels={retake:"Retake removed",silence:"Silence trimmed",reorder:"Reorder",subtitle:"Subtitle fix",dub:"Dub segment",join:"Join",meta:"Director note",command:"Voice command",highlight:"Highlight"};
+const colors=["#ff9c7d","#6ec8ff","#e2adff","#f4d36a","#7ee6ba","#c2cdd4","#ff81be","#a2a1ff","#bded68"];
 const color=m=>colors[Object.keys(labels).indexOf(m.type)];
 const tell=text=>el("status").textContent=text;
 const time=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0")+"."+Math.floor(t*10)%10;
@@ -83,6 +83,16 @@ const buttons=edits.map((m,i)=>{
  Object.assign(tick.style,{background:color(m),top:(2+Object.keys(labels).indexOf(m.type)*9)+"px"});
  return {btn,tick};
 });
+edits.forEach((m,i)=>{
+ const d=m.directive;if(!d)return;
+ const row=node("div","",el("directives"));row.style.margin="12px 0";
+ node("b",time(m.sourceStart)+" · "+(d.applied?"Applied":"Not applied")+" · "+labels[m.type],row).style.color=color(m);
+ node("div",d.instruction,row);
+ for(const event of d.log)node("p","Live edit · "+event.edit,row);
+ node("button","Hear instruction",row).onclick=()=>{index=i;jump(true)};
+ for(const id of m.links){const j=edits.findIndex(e=>e.id===id);if(j>=0)node("button","View edit "+time(edits[j].start),row).onclick=()=>select(j)}
+});
+el("panel").hidden=!el("directives").childElementCount;
 function refresh(){
  el("count").textContent=answers.filter(r=>r.status!=="pending").length+" / "+edits.length;
  buttons.forEach(({btn,tick},i)=>{

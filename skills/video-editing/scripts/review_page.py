@@ -16,7 +16,7 @@ from calibrate import milliseconds
 from language import parse_srt, write_text
 from timeline import FPS
 
-TYPES = ["retake", "silence", "reorder", "subtitle", "dub", "join"]
+TYPES = ["retake", "silence", "reorder", "subtitle", "dub", "join", "meta", "command", "highlight"]
 
 
 def page(video, data, media_path=None):
@@ -46,6 +46,9 @@ def page(video, data, media_path=None):
         path = Path(m["source"])
         if path.is_absolute() or "\\" in m["source"] or ":" in m["source"]:
             raise ValueError("Use a relative media path")
+    for m in data["markers"]:
+        if any(target not in ids or target == m["id"] for target in m.get("links", [])):
+            raise ValueError("Unknown directive link")
     payload = json.dumps(dict(data, video=quote(video.name)), ensure_ascii=False, allow_nan=False)
     with (media_path or video).open("rb") as stream:
         identity = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -59,6 +62,7 @@ def page(video, data, media_path=None):
 def build(session, d, rows, base):
     from bisect import bisect_left
     from talk import key
+    from directives import link
 
     markers = []
     offset = 0
@@ -108,6 +112,7 @@ def build(session, d, rows, base):
                 " ".join(decision["notes"]),
                 read(folder / "transcript_b.json")["text"][:90],
             )
+            link(markers, folder, edl, offset, "../raw/" + p.name)
             continue
         first = edl["clips"][0]["f0"]
         if offset or natural[index] != p:
@@ -148,6 +153,7 @@ def build(session, d, rows, base):
             if cursor < stop:
                 add("silence", at, cursor, stop, "Trim the pause outside protected speech.")
             cursor = c["f1"]
+        link(markers, folder, edl, offset, "../raw/" + p.name)
         offset += edl["frames"]
     changes = {v["id"]: v for v in read(d / "timing.json")["changes"]}
     original = parse_srt(d / "original.srt", offset / FPS)

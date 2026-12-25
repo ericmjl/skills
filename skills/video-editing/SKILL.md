@@ -1,7 +1,7 @@
 ---
 name: video-editing
 description: >-
-  Edit recorded talks, lectures, course videos and paper walkthroughs in English,
+  Edit one long take with spoken editing instructions or segmented talks, lectures, course videos and paper walkthroughs in English,
   Chinese or both. Transcribe raw footage, identify retakes and pauses, render
   a rough cut, prepare three subtitle tracks and make an offline HTML page for
   looping, comparing and approving edits. Optionally dub a finished talk into English.
@@ -15,6 +15,9 @@ metadata:
 Originally written by Eric Chen; translated and adapted by Eric Ma.
 
 ## Usage
+
+Start with one continuous recording, including any conversation with a live
+voice-editing tool. You can also work through multiple recordings in order.
 
 Use this skill when someone gives you footage to edit or wants to review a cut.
 Start with the review page if they already have a video and a list of edits.
@@ -63,6 +66,11 @@ while the user wants you to watch. Complete each file as it arrives. An empty
 queue tells you nothing about whether recording has ended.
 
 ### 2. Review the proposed cuts and render each file
+
+Read [Spoken directions](references/directives.md) before analysis if a live
+log is available. Review every span in `directives.json` against the audio.
+Always remove director notes and voice commands. Keep their instructions in
+the edit record and check each target before approving the seeded cuts.
 
 Read the transcripts alongside `proposal.json` and inspect neighboring takes.
 The proposal lists pauses through the retained frame ranges and flags repeated

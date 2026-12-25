@@ -1,0 +1,8 @@
+[
+ {"start":0,"end":1,"text":"Wrong take."},
+ {"start":1,"end":2,"text":"Cut that."},
+ {"start":2.3,"end":4,"text":"The correct answer."},
+ {"start":4.4,"end":5,"text":"标记高光。"},
+ {"start":5,"end":6,"text":"Assistant, add a title card here."},
+ {"start":6.4,"end":8,"text":"Next example."}
+]

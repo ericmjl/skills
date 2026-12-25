@@ -36,7 +36,7 @@ Use unique string IDs, one-line reasons and plain text. Times are seconds.
 `source` is a relative filename. Use `sourceStart` and `sourceEnd` for the
 original interval. For a silence or join, give the surrounding words. For a
 replacement, give the old and new text. Either snippet may be empty at an edge.
-Types are `retake`, `silence`, `join`, `reorder`, `subtitle` and `dub`.
+Types are `retake`, `silence`, `join`, `reorder`, `subtitle`, `dub`, `meta`, `command` and `highlight`.
 An optional top-level `captions` array uses the cue format in [Editing files](editing.md).
 
 Delivery derives markers from the EDL, recording order and subtitle changes.
