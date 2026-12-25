@@ -36,7 +36,10 @@ Use unique string IDs, one-line reasons and plain text. Times are seconds.
 `source` is a relative filename. Use `sourceStart` and `sourceEnd` for the
 original interval. For a silence or join, give the surrounding words. For a
 replacement, give the old and new text. Either snippet may be empty at an edge.
-Types are `retake`, `silence`, `join`, `reorder`, `subtitle`, `dub`, `meta`, `command` and `highlight`.
+Types are `retake`, `silence`, `join`, `reorder`, `subtitle`, `dub`, `meta`, `command`, `highlight` and `layout`.
+For a layout marker, set `layout` to the current view and list the available
+views in `options`. See [Edit simultaneous recordings](multitrack.md) for
+the view names and how to render approved choices.
 An optional top-level `captions` array uses the cue format in [Editing files](editing.md).
 
 Delivery derives markers from the EDL, recording order and subtitle changes.

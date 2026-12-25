@@ -244,3 +244,32 @@ def audio_check():
         out.append(dict(id=unit["id"], score=round(corr, 4), lag_ms=lag * 10))
     failed = [r["id"] for r in out if abs(r["lag_ms"]) > 40 or r["score"] < 0.70]
     return dict(failed=failed, units=out)
+
+
+def activity(path):
+    """Fraction of changed pixels per half-second, using small grayscale frames."""
+    args = [
+        "ffmpeg",
+        "-nostdin",
+        "-v",
+        "error",
+        "-i",
+        path,
+        "-an",
+        "-vf",
+        "fps=2:start_time=0,scale=96:54",
+        "-pix_fmt",
+        "gray",
+        "-f",
+        "rawvideo",
+        "-",
+    ]
+    scores = []
+    previous = None
+    with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
+        while frame := proc.stdout.read(96 * 54):
+            scores.append(sum(abs(a - b) > 24 for a, b in zip(frame, previous or frame)) / len(frame))
+            previous = frame
+        if proc.wait():
+            raise ValueError("Cannot measure screen activity")
+    return scores

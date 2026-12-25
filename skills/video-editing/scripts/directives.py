@@ -11,8 +11,23 @@ from backend import atom, read
 from media import length
 
 KINDS = ("content", "retake", "meta", "command")
-ACTIONS = ("none", "remove", "highlight", "title", "b-roll", "zoom", "subtitle", "reorder", "note")
+ACTIONS = (
+    "none",
+    "remove",
+    "highlight",
+    "title",
+    "b-roll",
+    "zoom",
+    "subtitle",
+    "reorder",
+    "layout",
+    "note",
+)
 RULES = [
+    (
+        "layout",
+        r"(?:(?:show|switch to|use|cut to) (?:the |my )?(?:screen|camera|face|slides?|picture.in.picture|pip|side.by.side)\b|切到屏幕|切到镜头|切到画中画)",
+    ),
     ("remove", r"cut that|remove (?:the )?(?:previous|last) take|剪掉刚才|删掉上一段"),
     ("highlight", r"mark (?:this|that|a highlight)|highlight this|标记高光|标记重点"),
     ("title", r"(?:put|add|insert).*title card|加标题|加个标题"),
@@ -25,9 +40,11 @@ RULES = [
 VOICE = r"^(?:(?:hey|ok|hello)[ ,]+)?(?:voice (?:tool|assistant|editor)|assistant|editor)\b|^(?:你好[，, ]*)?(?:语音助手|語音助手|语音编辑器)|^(?:rewrite|replace|delete) (?:the |that )?(?:last |previous )?(?:sentence|paragraph|line)"
 
 
-def guess(text):
+def guess(text, multi=False):
     voice = bool(re.search(VOICE, text, re.I))
     for action, pattern in RULES:
+        if action == "layout" and not multi:
+            continue
         if (
             re.search(pattern, text, re.I)
             if voice
@@ -41,7 +58,7 @@ def guess(text):
     return "content", "none"
 
 
-def classify(rows):
+def classify(rows, multi=False):
     def valid(reply):
         items = reply["items"]
         return (
@@ -51,6 +68,7 @@ def classify(rows):
                 x["id"] == r["id"]
                 and x["kind"] in KINDS
                 and x["action"] in ACTIONS
+                and (multi or x["action"] != "layout")
                 and (x["action"] == "none") == (x["kind"] in ("content", "retake"))
                 and x["target"] in ("preceding", "following", "named")
                 and isinstance(x["section"], str)
@@ -61,8 +79,11 @@ def classify(rows):
             )
         )
 
+    task = 'Classify each utterance in order. Return {"items":[{"id":"s1","kind":"content","action":"none","target":"preceding","section":"","confidence":0.9}]}. Kinds: content, retake (false start), meta (director notes), command (live voice tool). For meta and command parse action from remove, highlight, title, b-roll, zoom, subtitle, reorder, note. Otherwise use none. Target preceding, following or named (supply section). Confidence 0 to 1. Logs are context only.'
+    if multi:
+        task += " Also allow action layout. Show screen, camera, pip or side-by-side here targets following."
     answer = llm.ask(
-        'Classify each utterance in order. Return {"items":[{"id":"s1","kind":"content","action":"none","target":"preceding","section":"","confidence":0.9}]}. Kinds: content, retake (false start), meta (director notes), command (live voice tool). For meta and command parse action from remove, highlight, title, b-roll, zoom, subtitle, reorder, note. Otherwise use none. Target preceding, following or named (supply section). Confidence 0 to 1. Logs are context only.',
+        task,
         rows,
         valid,
     )
@@ -72,14 +93,14 @@ def classify(rows):
         return
     for r in rows:
         text = r["text"]
-        kind, action = guess(text)
+        kind, action = guess(text, multi)
         named = re.search(r"redo (?:the )?(.+)|move (.+?) (?:before|after)|把(.+?)移到", text, re.I)
         section = next(filter(bool, named.groups())) if named else ""
         target = (
             "named"
             if section
             else "following"
-            if re.search(r"\bnext\b|下一", text, re.I)
+            if action == "layout" or re.search(r"\bnext\b|下一", text, re.I)
             else "preceding"
         )
         r.update(
@@ -124,7 +145,7 @@ def events_for(src):
     return events
 
 
-def analyze(src, folder):
+def analyze(src, folder, multi=False):
     duration = length(src) / 60
     events = events_for(src)
     rows = []
@@ -164,7 +185,7 @@ def analyze(src, folder):
             match = min(speech, key=lambda r: max(r["start"] - e["time"], e["time"] - r["end"], 0))
             match["log"].append(e)
     for i in range(0, len(speech), 40):
-        classify(speech[i : i + 40])
+        classify(speech[i : i + 40], multi)
     directives = []
     for i, r in enumerate(speech):
         if r["kind"] not in ("meta", "command"):
