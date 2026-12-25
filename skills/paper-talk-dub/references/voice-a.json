@@ -1,0 +1,9 @@
+{
+  "_comment": "EXAMPLE ONLY. Replace every value with the speaker's own authorized reference clip before the first dub. 'source' is relative to the voice library folder (PAPER_TALK_VOICE_LIBRARY, default ~/.local/share/paper-talk-dub). 'sha256' is the checksum of that source video. 'start' and 'end' are seconds in the source. 'text' is the verbatim transcript of that span, in the language spoken.",
+  "name": "experiment-a",
+  "source": "voice-samples/reference-talk.mp4",
+  "sha256": "REPLACE_WITH_SHA256_OF_THE_REFERENCE_VIDEO",
+  "start": 0.0,
+  "end": 6.0,
+  "text": "Replace this with the verbatim transcript of the reference span."
+}
