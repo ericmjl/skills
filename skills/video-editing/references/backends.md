@@ -44,7 +44,7 @@ Leave `VIDEO_EDIT_LLM_PROVIDER` unset for deterministic proposals and
 agent-written decisions and translations. To enable suggestions, set that
 variable, `VIDEO_EDIT_LLM_MODEL` and `VIDEO_EDIT_LLM_BASE_URL` in the
 environment. Use the server's model identifier. The URL is the API prefix
-without the route in the table. Only send transcript text to approved endpoints.
+without the route in the table. Only send transcripts and live edit logs to approved endpoints.
 
 | Provider value | Route appended | Environment credential |
 | --- | --- | --- |

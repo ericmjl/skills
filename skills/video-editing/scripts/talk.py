@@ -16,6 +16,7 @@ import uuid
 from pathlib import Path
 
 import calibrate
+import directives
 import language
 import media
 import records
@@ -24,7 +25,7 @@ import wordcheck
 from backend import atom, read, recognize, workspace
 
 EXT = {".mov", ".mp4", ".mkv", ".m4v"}
-RUNTIME = 4
+RUNTIME = 5
 
 
 def key(path):
@@ -52,6 +53,11 @@ def fingerprint(path):
 
 def digest(path):
     return hashlib.sha256(safe(path).read_bytes()).hexdigest()
+
+
+def log_digest(path):
+    sidecar = safe(path.with_name(path.name + ".edits.json"))
+    return digest(sidecar) if sidecar.exists() else None
 
 
 def active(path):
@@ -118,14 +124,24 @@ class Session:
         return (
             s.get("version") == RUNTIME
             and s.get("raw") == fingerprint(p)
+            and s.get("log") == log_digest(p)
             and all(
                 safe(d / f).is_file()
-                for f in ("transcript_a.json", "transcript_b.json", "vad.json", "decisions.json")
+                for f in (
+                    "transcript_a.json",
+                    "transcript_b.json",
+                    "vad.json",
+                    "directives.json",
+                    "decisions.json",
+                )
             )
         )
 
     def inputs(self, d):
-        files = [d / name for name in ("transcript_a.json", "transcript_b.json", "vad.json")]
+        files = [
+            d / name
+            for name in ("transcript_a.json", "transcript_b.json", "vad.json", "directives.json")
+        ]
         glossary = safe(self.data / "glossary.json")
         return [digest(path) for path in files] + [digest(glossary) if glossary.exists() else None]
 
@@ -214,22 +230,25 @@ class Session:
                 try:
                     terms = language.glossary(self.data / "glossary.json")
                     recognize(p, scratch, language.prompt(prompt, terms), lang)
-                    if sig != fingerprint(p) or active(p):
+                    log = log_digest(p)
+                    parsed = directives.analyze(p, scratch)
+                    cuts = directives.cuts(parsed)
+                    if sig != fingerprint(p) or active(p) or log != log_digest(p):
                         raise RuntimeError("Recording changed during analysis. Retry when closed.")
                     atom(
                         scratch / "decisions.json",
                         dict(
                             reviewed=False,
-                            remove=[],
-                            remove_reasons=[],
+                            remove=list(cuts),
+                            remove_reasons=list(cuts.values()),
                             protect=[],
                             protect_reasons=[],
                             skip=False,
                             pending_review=False,
-                            notes=[],
+                            notes=[r["instruction"] for r in parsed["directives"] if not r["applied"]],
                         ),
                     )
-                    atom(scratch / "state.json", dict(version=RUNTIME, raw=sig, language=lang))
+                    atom(scratch / "state.json", dict(version=RUNTIME, raw=sig, language=lang, log=log))
                     if d.exists():
                         if not old:
                             raise ValueError("Unknown analysis folder")
@@ -321,6 +340,10 @@ class Session:
                 if len(reasons) != len(decision[kind]) or any(not r.strip() for r in reasons):
                     raise ValueError("Give each range a reason")
             ranges = sorted(decision["remove"])
+            if not decision.get("skip") and any(
+                list(pair) not in ranges for pair in directives.cuts(read(d / "directives.json"))
+            ):
+                raise ValueError("Restore mandatory directive cuts or correct the classification")
             if any(round(a * 60) >= round(b * 60) for a, b in ranges) or any(
                 x[1] > y[0] for x, y in zip(ranges, ranges[1:])
             ):
