@@ -1,0 +1,44 @@
+skills/video-editing/scripts/directives.py
+  s_f97d2b91ab9e0e::t_f22a23a26a0117 6,8,10,13-27,29-41,46-68,70-71,74-101,103-106,108,110-112,114-127,129-130,132,134-177,182-186,188-193,197-200,202-205,207-212,214-225,228,230-236,238,241-243
+  s_f97d2b91ab9e0e::t_5009f3c77de3d6 1-5,7,9,11-12,28,42-45,69,72-73,102,107,109,113,128,131,133,178-181,187,194
+  s_f97d2b91ab9e0e::t_ea5bf20b8daaba 195-196,201,206,213,226-227,229,237,239-240
+skills/video-editing/examples/test_directives.py
+  s_f97d2b91ab9e0e::t_f22a23a26a0117 6-10,13-18,21-22,24-58,60,62-72,76-77,79-81,84-85,91,93-99
+  s_f97d2b91ab9e0e::t_60c3763dae801a 1-5,11-12,19-20,23,59,61,78,82-83,86,92
+  s_f97d2b91ab9e0e::t_cd977a8f386802 73-75,87-90
+skills/video-editing/scripts/talk.py
+  s_f97d2b91ab9e0e::t_f22a23a26a0117 19,58-62,127,130-136,141-144,233-236,251,343-345
+  s_f97d2b91ab9e0e::t_ea5bf20b8daaba 28,242-243,248,346
+skills/video-editing/scripts/review_page.py
+  s_f97d2b91ab9e0e::t_f22a23a26a0117 19,49-51,115,156
+  s_f97d2b91ab9e0e::t_ea5bf20b8daaba 65
+skills/video-editing/references/review.html
+  s_f97d2b91ab9e0e::t_ea5bf20b8daaba 18,43,49-50,86-95
+skills/video-editing/references/directives.md
+  s_f97d2b91ab9e0e::t_349aace27eed43 1-96
+skills/video-editing/references/backends.md
+  s_f97d2b91ab9e0e::t_cd977a8f386802 47
+skills/video-editing/examples/transcript.json
+  s_f97d2b91ab9e0e::t_60c3763dae801a 1-8
+skills/video-editing/references/review.md
+  s_f97d2b91ab9e0e::t_cd977a8f386802 39
+skills/video-editing/SKILL.md
+  s_f97d2b91ab9e0e::t_349aace27eed43 4,19-21,70-73
+  s_f97d2b91ab9e0e::t_7d74395c4043bc 74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "30c9fb47cb65744955bda97f6886cf97803cd61b",
+  "prompts": {},
+  "sessions": {
+    "s_f97d2b91ab9e0e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2adbb-ca00-7e43-b6ae-c67d6d340623",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Eric Ma <ericmajinglong@gmail.com>"
+    }
+  }
+}
