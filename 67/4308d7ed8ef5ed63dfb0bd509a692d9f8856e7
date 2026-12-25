@@ -1,0 +1,36 @@
+skills/video-editing/scripts/review_page.py
+  s_f97d2b91ab9e0e::t_7ea1a24566fae8 22,27,60
+  s_f97d2b91ab9e0e::t_5838c113b57e0e 23-26,28-29
+skills/video-editing/references/review.md
+  s_f97d2b91ab9e0e::t_b4f2f205a6c7a7 49-64
+skills/video-editing/SKILL.md
+  s_f97d2b91ab9e0e::t_b4f2f205a6c7a7 124-129
+skills/video-editing/scripts/directives.py
+  s_f97d2b91ab9e0e::t_7ea1a24566fae8 95,98,102-108,110-117,119-123
+  s_f97d2b91ab9e0e::t_5838c113b57e0e 94,96-97,99-101,109,118,124-126,129
+skills/video-editing/references/directives.md
+  s_f97d2b91ab9e0e::t_b4f2f205a6c7a7 11-12,20-29
+  s_f97d2b91ab9e0e::t_925416d088abd9 30-31
+skills/video-editing/scripts/talk.py
+  s_f97d2b91ab9e0e::t_b4f2f205a6c7a7 539-540,613
+  s_f97d2b91ab9e0e::t_5838c113b57e0e 59-60,544,550,554,566,570,701
+  s_f97d2b91ab9e0e::t_7ea1a24566fae8 537-538,541-543,545-549,551-553,555-565,567-569,673,687,698-700
+skills/video-editing/examples/test_directives.py
+  s_f97d2b91ab9e0e::t_7ea1a24566fae8 47-52,106-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "674308d7ed8ef5ed63dfb0bd509a692d9f8856e7",
+  "prompts": {},
+  "sessions": {
+    "s_f97d2b91ab9e0e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2adbb-ca00-7e43-b6ae-c67d6d340623",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Eric Ma <ericmajinglong@gmail.com>"
+    }
+  }
+}
