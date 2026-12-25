@@ -1,13 +1,27 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """English pronunciation for TTS and conservative equivalence for ASR review."""
-from difflib import SequenceMatcher
-import re
 
-SMALL = ("zero one two three four five six seven eight nine ten eleven twelve thirteen "
-         "fourteen fifteen sixteen seventeen eighteen nineteen").split()
+import re
+from difflib import SequenceMatcher
+
+SMALL = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen "
+    "fourteen fifteen sixteen seventeen eighteen nineteen"
+).split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 SCALES = "thousand million billion trillion quadrillion quintillion".split()
-ORDINAL = dict(one="first", two="second", three="third", five="fifth", eight="eighth",
-               nine="ninth", twelve="twelfth")
+ORDINAL = dict(
+    one="first",
+    two="second",
+    three="third",
+    five="fifth",
+    eight="eighth",
+    nine="ninth",
+    twelve="twelfth",
+)
 
 
 def cardinal(n):
@@ -16,7 +30,7 @@ def cardinal(n):
     if n < 100:
         return TENS[n // 10] + ("-" + SMALL[n % 10] if n % 10 else "")
     for power in range(len(SCALES), -1, -1):
-        factor = 1000 ** power if power else 100
+        factor = 1000**power if power else 100
         if n >= factor:
             head = cardinal(n // factor) + " " + (SCALES[power - 1] if power else "hundred")
             return head + (" " + cardinal(n % factor) if n % factor else "")
@@ -26,7 +40,7 @@ def ordinal(n):
     value = cardinal(n)
     last = value.split()[-1].split("-")[-1]
     ending = ORDINAL.get(last, last[:-1] + "ieth" if last.endswith("y") else last + "th")
-    return value[:-len(last)] + ending
+    return value[: -len(last)] + ending
 
 
 def pronounce(digits):
@@ -40,9 +54,12 @@ def pronounce(digits):
     return result
 
 
-NUMBER = re.compile(r"(?P<sign>(?<![\w.])[+−-])?(?P<usd>\$)?"
-                    r"(?P<value>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)*|"
-                    r"(?<![a-zA-Z])\.[0-9]+)(?P<suffix>st\b|nd\b|rd\b|th\b|[ \t]*%|[xX]\b|×)?", re.I)
+NUMBER = re.compile(
+    r"(?P<sign>(?<![\w.])[+−-])?(?P<usd>\$)?"
+    r"(?P<value>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)*|"
+    r"(?<![a-zA-Z])\.[0-9]+)(?P<suffix>st\b|nd\b|rd\b|th\b|[ \t]*%|[xX]\b|×)?",
+    re.I,
+)
 
 
 def replace_number(match):
@@ -58,8 +75,8 @@ def replace_number(match):
         text += " percent" if suffix == "%" else " times"
     if usd:
         text += " dollar" if value == "1" else " dollars"
-    left = match.string[match.start()-1:match.start()]
-    right = match.string[match.end():match.end()+1]
+    left = match.string[match.start() - 1 : match.start()]
+    right = match.string[match.end() : match.end() + 1]
     return (" " if left.isalpha() else "") + prefix + text + (" " if right.isalpha() else "")
 
 
@@ -67,15 +84,17 @@ SUPERSCRIPTS = str.maketrans("⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹", "+-0123456789"
 
 
 def spoken_text(text):
-    text = re.sub(r"(?<=\d)([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)",
-                  lambda m: "^" + m[1].translate(SUPERSCRIPTS), text)
+    text = re.sub(r"(?<=\d)([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)", lambda m: "^" + m[1].translate(SUPERSCRIPTS), text)
     text = re.sub(r"(\d+(?:\.\d+)?)[eE]([+−-]?\d+)\b", r"\1 times ten to the power of \2", text)
     text = re.sub(r"(?<=\d)\s*[×xX]\s*(?=10\^)", " times ", text)
     text = re.sub(r"(?<=\d)\^([+−-]?\d+)\b", r" to the power of \1", text)
     for glyph, reading in (("¾", "three quarters"), ("½", "one half"), ("¼", "one quarter")):
         text = text.replace(glyph, " " + reading + " ")
-    text = re.sub(r"(?<![\w/])(?:3/4|1/2|1/4)(?![\w/])",
-                  lambda m: {"3/4": "three quarters", "1/2": "one half", "1/4": "one quarter"}[m[0]], text)
+    text = re.sub(
+        r"(?<![\w/])(?:3/4|1/2|1/4)(?![\w/])",
+        lambda m: {"3/4": "three quarters", "1/2": "one half", "1/4": "one quarter"}[m[0]],
+        text,
+    )
     text = re.sub(r"(?<=\d)\s*[×xX]\s*(?=\d)", " by ", text)
     text = re.sub(r"(?<=\d)\s*[–—-]\s*(?=\d)", " to ", text)
     text = re.sub(r"(?<=\d)/(?=\d)", " over ", text)
@@ -93,19 +112,33 @@ def tokens(text):
     except ValueError:
         return re.findall(r"\w+|[^\w\s]", text.lower())
     text = text.replace("’", "'").lower().replace("-", " ")
-    for pattern, expanded in ((r"\b(can't|cannot)\b", "can not"), (r"\bwon't\b", "will not"),
-                              (r"\bshan't\b", "shall not"), (r"n't\b", " not"), (r"'re\b", " are"),
-                              (r"'ve\b", " have"), (r"'ll\b", " will"), (r"'m\b", " am"),
-                              (r"\b(it|that|there|what|he|she|here)'s\b", r"\1 is"),
-                              (r"\bper cent\b", "percent"), (r"\bthree fourths\b", "three quarters"),
-                              (r"\b(hundred|thousand) and (?=(?:one|two|three|four|five|six|seven|eight|nine|ten|"
-                               r"eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b)", r"\1 ")):
+    for pattern, expanded in (
+        (r"\b(can't|cannot)\b", "can not"),
+        (r"\bwon't\b", "will not"),
+        (r"\bshan't\b", "shall not"),
+        (r"n't\b", " not"),
+        (r"'re\b", " are"),
+        (r"'ve\b", " have"),
+        (r"'ll\b", " will"),
+        (r"'m\b", " am"),
+        (r"\b(it|that|there|what|he|she|here)'s\b", r"\1 is"),
+        (r"\bper cent\b", "percent"),
+        (r"\bthree fourths\b", "three quarters"),
+        (
+            r"\b(hundred|thousand) and (?=(?:one|two|three|four|five|six|seven|eight|nine|ten|"
+            r"eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b)",
+            r"\1 ",
+        ),
+    ):
         text = re.sub(pattern, expanded, text)
     text = re.sub(r"\b(?:[a-z][. ]+)+[a-z]\b", lambda m: re.sub("[. ]", "", m[0]), text)
     # Align alternate readings of modern years without erasing numerical differences.
-    text = re.sub(r"\b(nineteen|twenty) (?=(?:ten|eleven|twelve|thirteen|\w+teen|twenty|thirty|"
-                  r"forty|fifty|sixty|seventy|eighty|ninety)\b)",
-                  lambda m: "one thousand nine hundred " if m[1] == "nineteen" else "two thousand ", text)
+    text = re.sub(
+        r"\b(nineteen|twenty) (?=(?:ten|eleven|twelve|thirteen|\w+teen|twenty|thirty|"
+        r"forty|fifty|sixty|seventy|eighty|ninety)\b)",
+        lambda m: "one thousand nine hundred " if m[1] == "nineteen" else "two thousand ",
+        text,
+    )
     return re.findall(r"[a-z0-9]+", text.replace("'", ""))
 
 

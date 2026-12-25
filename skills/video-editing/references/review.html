@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:">
+<title>Cut review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1600px;padding:2vw;background:#101518;color:#edf4f6;font:15px/1.45 system-ui;font-variant-numeric:tabular-nums}
+header,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:12px 0}
+header{margin-top:0}h1{font-size:22px;margin:0 auto 0 0}small,footer,#status{color:#adbec5}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,32%);gap:24px}
+video{width:100%;display:block;aspect-ratio:16/9;max-height:49vh;background:black;border-radius:10px 10px 0 0}
+#caption{min-height:3em;text-align:center;white-space:pre-line;background:#06090a;font-size:18px;padding:6px}
+button,select,input,textarea{font:inherit;background:#202a30;color:inherit;border:1px solid #425058;border-radius:7px;padding:7px 11px}
+button,select{cursor:pointer}button:hover,button[aria-pressed=true]{background:#32444b;border-color:#9dd9d3}
+#export{color:#082522;background:#91e4cd;font-weight:650}#approve{color:#91e4cd}#reject{color:#ffa18b}
+#pad{width:70px}textarea{width:100%;resize:vertical}
+#track{height:58px;background:repeating-linear-gradient(90deg,#29343a 0 1px,#1c252b 1px 10%);position:relative;margin:14px 4px}
+#track button{border:0;position:absolute;min-width:5px;height:8px;padding:0;transform:translateX(-2px)}
+#cursor{position:absolute;top:0;bottom:0;width:2px;background:white;pointer-events:none}
+#legend{font-size:13px;gap:14px}
+aside{max-height:86vh;overflow:auto}#list button{display:block;width:100%;text-align:left;margin-bottom:7px;padding:12px;overflow-wrap:anywhere}
+#list button[aria-current=true]{border-color:#b2eae2;background:#283941}
+#list small{display:block;margin-top:4px}b{font-size:13px}#list p{margin:6px 0}
+#status{min-height:1.5em}footer{font-size:13px}
+@media(max-width:830px){main{display:block}aside{max-height:55vh;margin-top:16px}body{padding:14px}}
+</style>
+<header><h1>Cut review <small id="count"></small></h1>
+<button id="import">Import decisions</button><input hidden type="file" accept=".json" id="file">
+<button id="export">Export JSON</button></header>
+<main><section>
+<video id="player" controls playsinline></video><div id="caption"></div>
+<div class="bar"><button id="source">Play original</button><button id="cut">Play cut</button>
+<select aria-label="Captions" id="language"><option value="source">Transcript</option><option value="en">English</option><option value="zh">简体中文</option><option value="hant">繁體中文</option><option value="">Off</option></select>
+<small id="clock"></small></div>
+<div id="track"><i id="cursor"></i></div><div id="legend" class="bar"></div>
+<div class="bar"><button id="prev">← Prev</button><button id="next">Next →</button>
+<button id="loop">Loop</button><label>Padding <input id="pad" type="number" value="2" min="0" step=".25"> s</label>
+<button id="a">Set A</button><button id="b">Set B</button><button id="clear">Clear A/B</button></div>
+<div class="bar"><button id="approve">Approve</button><button id="reject">Reject</button><button id="reset">Undecided</button><span id="status" role="status"></span></div>
+<textarea id="note" rows="2" aria-label="Marker note" placeholder="Note for this edit"></textarea>
+<footer>← / → move · L loop · Y approve · N reject · A / B set loop bounds. Export before moving the project.</footer>
+</section><aside id="list" aria-label="Edits"></aside></main>
+<script type="application/json" id="data">REVIEW_DATA</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), v=el("player"), data=JSON.parse(el("data").textContent);
+const edits=data.markers, revision="REVISION_ID", key="review-"+revision;
+const labels={retake:"Retake removed",silence:"Silence trimmed",reorder:"Reorder",subtitle:"Subtitle fix",dub:"Dub segment",join:"Join"};
+const colors=["#ff9c7d","#6ec8ff","#e2adff","#f4d36a","#7ee6ba","#c2cdd4"];
+const color=m=>colors[Object.keys(labels).indexOf(m.type)];
+const tell=text=>el("status").textContent=text;
+const time=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0")+"."+Math.floor(t*10)%10;
+const seconds=t=>t.split(/[:,]/).reduce((s,x,i)=>i===3?s+Number(x)/1000:s*60+Number(x),0);
+const captions=(data.captions||[]).map(c=>({...c,t:c.clock.split(" --> ").map(seconds)}));
+for(const option of Array.from(el("language").options)){
+ if(option.value&&!captions.some(c=>c[option.value]))option.remove();
+}
+let index=0, original=false, looping=false, a=null,b=null,duration=0,serial=0;
+let answers=edits.map(m=>({id:m.id,status:"pending",note:""}));
+function restore(value){
+ if(value.revision!==revision||!Array.isArray(value.decisions)||value.decisions.length!==edits.length||
+ !value.decisions.every((r,i)=>r&&r.id===edits[i].id&&["pending","approved","rejected"].includes(r.status)&&typeof r.note==="string"))throw Error("Wrong revision or invalid decisions");
+ answers=value.decisions;
+}
+try{const saved=localStorage.getItem(key);if(saved)restore(JSON.parse(saved))}catch{tell("Storage unavailable or invalid. Export JSON.")}
+function encoded(){return JSON.stringify({revision,decisions:answers},null,2)}
+function save(){
+ try{localStorage.setItem(key,encoded());tell("Saved locally")}catch{tell("Storage unavailable. Export JSON.")}
+}
+function node(tag,text,parent){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
+Object.values(labels).forEach((s,i)=>node("span","● "+s,el("legend")).style.color=colors[i]);
+const buttons=edits.map((m,i)=>{
+ const btn=node("button","",el("list"));
+ node("b","",btn).style.color=color(m);
+ node("p",m.reason,btn);
+ node("small","Before · "+(m.before||"—"),btn);
+ node("small","After · "+(m.after||"—"),btn);
+ node("small",m.source+" · "+time(m.sourceStart)+" – "+time(m.sourceEnd),btn);
+ btn.onclick=()=>select(i);
+ const tick=node("button","",el("track"));
+ tick.title=labels[m.type]+" · "+m.reason;tick.onclick=btn.onclick;
+ Object.assign(tick.style,{background:color(m),top:(2+Object.keys(labels).indexOf(m.type)*9)+"px"});
+ return {btn,tick};
+});
+function refresh(){
+ el("count").textContent=answers.filter(r=>r.status!=="pending").length+" / "+edits.length;
+ buttons.forEach(({btn,tick},i)=>{
+  const m=edits[i];
+  btn.firstChild.textContent=time(m.start)+" · "+labels[m.type]+" · "+answers[i].status;
+  btn.setAttribute("aria-current",i===index);
+  tick.style.left=100*m.start/(duration||1)+"%";
+  tick.style.width=100*(m.end-m.start)/(duration||1)+"%";
+ });
+ el("note").value=answers[index]?.note||"";
+ for(const id of ["approve","reject","reset","source","note","prev","next"])el(id).disabled=!edits.length;
+ for(const id of ["source","cut","loop"])el(id).setAttribute("aria-pressed",id==="loop"?looping:id==="source"?original:!original);
+ el("a").textContent=a===null?"Set A":"A "+time(a);el("b").textContent=b===null?"Set B":"B "+time(b);
+}
+function bounds(){
+ const m=edits[index],p=Math.max(0,Number(el("pad").value)||0);
+ if(a!==null&&b!==null)return [a,b];
+ if(!m)return [0,v.duration];
+ const [x,y]=original?[m.sourceStart,m.sourceEnd]:[m.start,m.end];
+ const end=Math.min(v.duration,y+Math.max(p,.05));
+ return [Math.max(0,Math.min(end-.1,x-p)),end];
+}
+function play(){v.play().catch(()=>{})}
+function jump(before,autoplay=true){
+ const token=++serial;
+ v.pause();original=before;a=b=null;refresh();
+ const url=before?edits[index].source.split("/").map(encodeURIComponent).join("/"):data.video;
+ function ready(){
+  if(token!==serial)return;v.onloadedmetadata=null;
+  if(!before)duration=v.duration;
+  refresh();v.currentTime=autoplay?bounds()[0]:0;
+  if(autoplay)play();
+ }
+ v.onloadedmetadata=null;
+ if(v.getAttribute("src")!==url||v.error){v.onloadedmetadata=ready;v.src=url;return}
+ if(v.readyState>=1)ready();else v.onloadedmetadata=ready;
+}
+function select(i){
+ if(!edits.length)return;
+ index=(i+edits.length)%edits.length;
+ jump(false);buttons[index].btn.scrollIntoView({block:"nearest"});
+}
+function decide(status){if(answers[index]){answers[index].status=status;save();refresh()}}
+el("prev").onclick=()=>select(index-1);el("next").onclick=()=>select(index+1);
+el("cut").onclick=()=>jump(false);el("source").onclick=()=>jump(true);
+el("note").oninput=e=>{answers[index].note=e.target.value;save()};
+el("approve").onclick=()=>decide("approved");el("reject").onclick=()=>decide("rejected");el("reset").onclick=()=>decide("pending");
+el("loop").onclick=()=>{looping=!looping;if(looping&&v.readyState){v.currentTime=bounds()[0];play()}refresh()};
+el("a").onclick=()=>{a=v.currentTime;b=null;looping=false;refresh()};
+el("b").onclick=()=>{
+ if(a===null||v.currentTime<=a)return tell("Set A first, then B later.");
+ b=v.currentTime;looping=true;v.currentTime=a;play();refresh()
+};
+el("clear").onclick=()=>{a=b=null;looping=false;refresh()};
+v.onerror=()=>tell("Cannot play this file. Check its location and codec.");
+v.onended=()=>{if(looping){v.currentTime=bounds()[0];play()}};
+function frame(){
+ const t=v.currentTime;
+ if(looping&&!v.paused&&!v.seeking&&v.readyState>=2){
+  const [x,y]=bounds();if(t>=y||t<x-.04)v.currentTime=x;
+ }
+ el("clock").textContent=(original?"Original ":"Cut ")+time(t);
+ el("cursor").style.left=100*(original?edits[index].start:t)/(duration||1)+"%";
+ const language=el("language").value;
+ const cue=original?null:captions.find(c=>c.t[0]<=t&&t<c.t[1]);
+ el("caption").textContent=original&&language&&edits[index].type==="subtitle"&&t>=edits[index].sourceStart&&t<edits[index].sourceEnd?edits[index].before:cue?.[language]||"";
+ requestAnimationFrame(frame);
+}
+document.onkeydown=e=>{
+ if(e.target.matches("input,textarea,select,video")||e.metaKey||e.altKey||e.ctrlKey)return;
+ const id={arrowleft:"prev",arrowright:"next",l:"loop",y:"approve",n:"reject",a:"a",b:"b"}[e.key.toLowerCase()];
+ if(id){e.preventDefault();el(id).click()}
+};
+el("export").onclick=()=>{
+ const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([encoded()],{type:"application/json"}));
+ link.download="decisions-"+revision.slice(0,10)+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+};
+el("import").onclick=()=>el("file").click();
+el("file").onchange=async e=>{
+ try{restore(JSON.parse(await e.target.files[0].text()));save();refresh()}catch{tell("Import failed. Check revision and IDs.")}
+ e.target.value="";
+};
+jump(false,false);frame();
+</script></html>
