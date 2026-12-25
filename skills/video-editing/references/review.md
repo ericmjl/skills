@@ -46,6 +46,22 @@ use the same MP4 with the earlier timing and text as the original.
 
 ## Apply feedback
 
+From the skill directory, import the export for the latest delivered cut.
+
+```bash
+uv run scripts/talk.py apply-review "$PROJECT" --decisions exported.json
+```
+
+The command checks the revision against the delivered MP4 and marker data,
+then verifies every marker ID in order. It writes `review_decisions.json`
+in the current assembly directory and prints the path. Each decision includes
+the original marker, status and note. A repeat import archives the previous
+record. The cut stays unchanged. Read the record before revising the edit.
+If the revision differs, locate the matching export before proceeding.
+
+The browser exports this format.
+
+
 ```json
 {"revision":"digest from the page","decisions":[{"id":"take-1","status":"rejected","note":"Keep the first take."}]}
 ```

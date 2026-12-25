@@ -56,8 +56,8 @@ def digest(path):
 
 
 def log_digest(path):
-    sidecar = safe(path.with_name(path.name + ".edits.json"))
-    return digest(sidecar) if sidecar.exists() else None
+    sidecar = directives.log_path(path)
+    return digest(sidecar) if sidecar else None
 
 
 def active(path):
@@ -534,6 +534,40 @@ class Session:
             atom(target, language.draft(rows))
         print("Review all three subtitle tracks in", target)
 
+    def apply_review(self, path):
+        folder, report, captions = self.assembly()
+        active_page = safe(folder / "delivered.html")
+        html = (active_page if active_page.exists() else safe(folder / "review.html")).read_text()
+        payload = json.loads(html.split('id="data">', 1)[1].split("</script>", 1)[0])
+        video = payload.pop("video")
+        if not re.fullmatch(r"\d{8}(?:_v\d+)?\.mp4", video):
+            raise ValueError("Invalid delivery name")
+        media_path = safe(self.final / video)
+        data = read(media_path.with_suffix(".markers.json"))
+        body, revision = review_page.revision_data(media_path, data)
+        export = read(path)
+        if payload != data or f'revision="{revision}"' not in html or export.get("revision") != revision:
+            raise ValueError("Review revision does not match the current delivery")
+        rows = export.get("decisions")
+        markers = data["markers"]
+        if not isinstance(rows, list) or len(rows) != len(markers):
+            raise ValueError("Incomplete review")
+        records = []
+        for row, m in zip(rows, markers, strict=True):
+            if (
+                not isinstance(row, dict)
+                or row.get("id") != m["id"]
+                or row.get("status") not in ("approved", "rejected", "pending")
+                or not isinstance(row.get("note"), str)
+            ):
+                raise ValueError("Invalid review entry for " + m["id"])
+            records.append(dict(id=m["id"], status=row["status"], note=row["note"], marker=m))
+        dest = safe(folder / "review_decisions.json")
+        if dest.exists():
+            shutil.copyfile(dest, folder / ("review_decisions-" + uuid.uuid4().hex + ".json"))
+        atom(dest, dict(video=video, revision=revision, decisions=records))
+        print("Review recorded without changing the cut", dest)
+
     def deliver(self, base):
         if not re.fullmatch(r"\d{8}(?:_v\d+)?", base):
             raise ValueError("Use YYYYMMDD or YYYYMMDD_v2")
@@ -576,6 +610,7 @@ class Session:
                     shutil.copyfileobj(r, w, 1024 * 1024)
                 if src.stat().st_size != dst.stat().st_size:
                     raise IOError("Incomplete local copy")
+            language.write_text(safe(d / "delivered.html"), (d / "review.html").read_text())
         except BaseException:
             for path in created:
                 path.unlink(missing_ok=True)
@@ -635,6 +670,7 @@ def main():
             "join",
             "localize",
             "deliver",
+            "apply-review",
         ],
     )
     a.add_argument("project", type=Path)
@@ -648,6 +684,7 @@ def main():
     a.add_argument("--language", choices=["auto", "en", "zh"], default="auto")
     a.add_argument("--prompt", default="")
     a.add_argument("--base")
+    a.add_argument("--decisions", type=Path)
     args = a.parse_args()
     if args.refresh and (not args.file or args.command != "next"):
         a.error("--refresh needs next and --file")
@@ -658,6 +695,10 @@ def main():
     session.data.mkdir(parents=True, exist_ok=True)
     with safe(session.data / "session.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.command == "apply-review":
+            if not args.decisions:
+                a.error("apply-review requires --decisions")
+            return session.apply_review(args.decisions)
         if args.command == "terms":
             session.terms(args.paper)
             return

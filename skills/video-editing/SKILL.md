@@ -121,6 +121,12 @@ Open the resulting HTML in `final/`, test both sides of a splice and check
 the subtitles. Follow [Review and revisions](references/review.md) to apply
 feedback. For an authorized English voice track, follow [Dubbing](references/dubbing.md).
 
+When the reviewer returns an export, run
+`uv run "$TOOL" apply-review "$PROJECT" --decisions exported.json`.
+Read the resulting `review_decisions.json` before changing any edits.
+The command records feedback only. Follow the revision guide above to
+apply rejected edits and verify the new cut.
+
 Give the user the HTML link first, then the MP4, subtitles, edit record and
 any requested draft. Report loudness, remaining limitations, which passages
 you heard and what you checked automatically. Keep everything local unless
