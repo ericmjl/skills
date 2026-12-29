@@ -1,0 +1,59 @@
+skills/gridfinity-bin/.gitignore
+  s_b0278f982c4e39::t_37518fe0e90a96 1
+skills/gridfinity-bin/SKILL.md
+  s_b0278f982c4e39::t_9eb860e16393d5 1-29
+skills/gridfinity-bin/assets/LICENSE
+  s_b0278f982c4e39::t_8f686020cf25f1 1-46
+skills/gridfinity-bin/assets/gridfinity-rebuilt-bins.scad
+  s_b0278f982c4e39::t_0cfff4422f8da4 1-198
+skills/gridfinity-bin/assets/src/core/base.scad
+  s_b0278f982c4e39::t_7efacbab84aca8 1-349
+skills/gridfinity-bin/assets/src/core/bin.scad
+  s_b0278f982c4e39::t_55b0d1fda3af9f 1-361
+skills/gridfinity-bin/assets/src/core/cutouts.scad
+  s_b0278f982c4e39::t_b13509c82bb2e7 1-327
+skills/gridfinity-bin/assets/src/core/gridfinity-baseplate.scad
+  s_b0278f982c4e39::t_1a600b282c11ae 1-160
+skills/gridfinity-bin/assets/src/core/gridfinity-rebuilt-holes.scad
+  s_b0278f982c4e39::t_e38b22776a2ea7 1-317
+skills/gridfinity-bin/assets/src/core/gridfinity-rebuilt-utility.scad
+  s_b0278f982c4e39::t_f804cbde122481 1-222
+skills/gridfinity-bin/assets/src/core/standard.scad
+  s_b0278f982c4e39::t_a2c457cb626d52 1-296
+skills/gridfinity-bin/assets/src/core/tab.scad
+  s_b0278f982c4e39::t_dcba81070a3f17 1-153
+skills/gridfinity-bin/assets/src/core/wall.scad
+  s_b0278f982c4e39::t_305e131498e6ee 1-112
+skills/gridfinity-bin/assets/src/external/threads-scad/threads.scad
+  s_b0278f982c4e39::t_2a1e279e156891 1-631
+skills/gridfinity-bin/assets/src/helpers/angles.scad
+  s_b0278f982c4e39::t_2771102e3c75f6 1-32
+skills/gridfinity-bin/assets/src/helpers/generic-helpers.scad
+  s_b0278f982c4e39::t_f2307a05cefe75 1-228
+skills/gridfinity-bin/assets/src/helpers/grid.scad
+  s_b0278f982c4e39::t_dc5ea8d14356f4 1-648
+skills/gridfinity-bin/assets/src/helpers/grid_element.scad
+  s_b0278f982c4e39::t_6fcb21387dfc83 1-381
+skills/gridfinity-bin/assets/src/helpers/list.scad
+  s_b0278f982c4e39::t_393acd8c413661 1-118
+skills/gridfinity-bin/assets/src/helpers/shapes.scad
+  s_b0278f982c4e39::t_04fc9fb080937d 1-126
+skills/gridfinity-bin/scripts/bin.py
+  s_b0278f982c4e39::t_099cb06897aecd 1-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b9d3b1c2d20eebada98c307bef25c6fb0983f732",
+  "prompts": {},
+  "sessions": {
+    "s_b0278f982c4e39": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c2f3-2a05-7ff0-bb18-75031807022a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Eric Ma <ericmajinglong@gmail.com>"
+    }
+  }
+}
