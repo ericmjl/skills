@@ -60,13 +60,24 @@ problem; later passes should not undo earlier ones.
 3. **Voice and slop** — a voice skill such as `write-like-eric`, when it is
    available. Match the user's voice and remove known slop. If no voice
    skill is installed, skip this pass rather than guessing.
-4. **Processing-friendly prose** — `processing-friendly-prose`, always last
+4. **Editorial review** — `tough-writing-professor`. Run this on drafts
+   before delivery, after coherence, dedup, and voice. It is mandatory for
+   every draft derived from a transcript or dictation. A fresh reviewer
+   identifies the genre and marks up the draft sentence by sentence. Apply
+   the clear cuts and leave judgment calls to the human. For a brief
+   message, such as a one-paragraph email or a short chat reply that was not
+   dictated, the drafting agent can do a quick cold read instead, unless the
+   user asks for the full review.
+5. **Processing-friendly prose** — `processing-friendly-prose`, always last
    on the general writing route. Unpack stacked nouns, keep optional
    "that", keep subjects close to their verbs, and prefer ordinary wording.
    Dedup and compression can pack sentences; this pass repairs that.
 
 If the user asked only for one of these passes, still load that skill and
-consider a final `processing-friendly-prose` read.
+consider a final `processing-friendly-prose` read, and do not add other
+passes. Proofreading and verbatim transcripts also stay within the requested
+scope. If another writing skill already ran `tough-writing-professor` on the
+current draft, do not repeat it.
 
 On academic-paper work, the matching paper skill leads. Run these general
 passes afterwards only as optional prose cleanup. They must not override
@@ -89,7 +100,8 @@ the remaining passes in the order above.
   general writing route. The suite is separately licensed CC BY-NC-SA 4.0
   (non-commercial); flag that before using it for paid client work.
 - **Blog or explainer post** — start with `coherent-writing` and
-  `blog-explainer-prose-dedup`. End with `processing-friendly-prose`.
+  `blog-explainer-prose-dedup`. Run `tough-writing-professor` before
+  ending with `processing-friendly-prose`.
 - **Notebook markdown or experiment write-up** — write the narrative in
   place (see also `awesome-marimo-notebook` or `ml-experimentation` when
   those skills apply). Then run `coherent-writing` and
@@ -97,6 +109,7 @@ the remaining passes in the order above.
   `blog-explainer-prose-dedup` if the write-up is long and repeats facts.
 - **Video script** — `video-script-writing` owns hook, pacing, spoken
   register, and retention. After the script is drafted, run
+  `tough-writing-professor` with its video-script criteria, then
   `processing-friendly-prose` as a speakability check.
 - **Handoff** — `handoff` owns the file structure and length budget. Do
   not compress by stacking nouns or dropping "that". Run
