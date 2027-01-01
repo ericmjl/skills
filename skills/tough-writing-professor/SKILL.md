@@ -91,7 +91,11 @@ review that the drafting agent did the review itself.
 
 Decide the genre from the destination and what the audience needs to do.
 State it at the top of the review with a one-line reason. Then read the
-matching file:
+matching file. If the `references/` folder is not available where this skill
+is installed, read it from
+https://github.com/ericmjl/skills/tree/main/skills/tough-writing-professor/references
+(raw files under
+`https://raw.githubusercontent.com/ericmjl/skills/main/skills/tough-writing-professor/`).
 
 | Genre | Reference |
 | --- | --- |

@@ -66,8 +66,9 @@ problem; later passes should not undo earlier ones.
    identifies the genre and marks up the draft sentence by sentence. Apply
    the clear cuts and leave judgment calls to the human. For a brief
    message, such as a one-paragraph email or a short chat reply that was not
-   dictated, the drafting agent can do a quick cold read instead, unless the
-   user asks for the full review.
+   dictated, the drafting agent can do a quick cold read instead, still
+   applying the universal rule and that genre's criteria, unless the user
+   asks for the full review.
 5. **Processing-friendly prose** — `processing-friendly-prose`, always last
    on the general writing route. Unpack stacked nouns, keep optional
    "that", keep subjects close to their verbs, and prefer ordinary wording.
@@ -107,16 +108,19 @@ the remaining passes in the order above.
   those skills apply). Then run `coherent-writing` and
   `processing-friendly-prose` on the markdown cells and prose. Use
   `blog-explainer-prose-dedup` if the write-up is long and repeats facts.
+  Run `tough-writing-professor` (technical criteria) before the final pass.
 - **Video script** — `video-script-writing` owns hook, pacing, spoken
   register, and retention. After the script is drafted, run
   `tough-writing-professor` with its video-script criteria, then
   `processing-friendly-prose` as a speakability check.
 - **Handoff** — `handoff` owns the file structure and length budget. Do
   not compress by stacking nouns or dropping "that". Run
-  `processing-friendly-prose` if a section has become dense.
+  `processing-friendly-prose` if a section has become dense. A cold read
+  with `tough-writing-professor`'s universal rule catches filler.
 - **Email, PR description, README, docs, or other short prose** —
   `coherent-writing` for flow, then voice if available, then
-  `processing-friendly-prose`. Skip explainer dedup unless the text is
+  `tough-writing-professor` (email or docs criteria; a cold read for brief
+  messages), then `processing-friendly-prose`. Skip explainer dedup unless the text is
   long and repeats itself.
 
 ### Do not improvise
