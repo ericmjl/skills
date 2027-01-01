@@ -89,7 +89,7 @@ Quickly publish markdown notes to styled Google Docs using pandoc and a Word tem
 
 Location: `skills/writing/`
 
-A short router for any writing or drafting task. Load it first; it names the order of passes (coherence, then dedup when it applies, then voice if a voice skill is available, then processing-friendly-prose last) and which specialized skill to use for blogs, notebooks, video scripts, handoffs, email, and academic papers.
+A short router for any writing or drafting task. Load it first; it names the order of passes (coherence, then dedup when it applies, then voice if a voice skill is available, then the tough-writing-professor editorial review, then processing-friendly-prose last) and which specialized skill to use for blogs, notebooks, video scripts, handoffs, email, and academic papers.
 
 ### video-script-writing
 
@@ -108,6 +108,12 @@ Improve coherence in drafts through a five-pass workflow: resolve conflicts in t
 Location: `skills/blog-explainer-prose-dedup/`
 
 Tighten long explainer or tutorial posts by giving each fact one home and replacing repeat explanations with short pointers. Also checks that the takeaway covers what the post actually went deep on. Distinct from coherent-writing (flow) and processing-friendly-prose (sentence shape).
+
+### tough-writing-professor
+
+Location: skills/tough-writing-professor/
+
+A demanding editorial review by a fresh agent, with sentence-by-sentence margin notes that cut filler and check the draft against the standards of its genre. Always run it on drafts made from transcripts or dictation.
 
 ### processing-friendly-prose
 
